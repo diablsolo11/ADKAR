@@ -1,4 +1,4 @@
-name: Build Standalone Offline Android APK
+name: Build Signed Release Android APK
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     branches: [main, master]
 
 jobs:
-  build-apk:
+  build-release:
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +30,6 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)
-          echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
@@ -45,14 +44,130 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Build Android APK
+      - name: Apply Mihrab app icons & emerald adaptive background
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          res_dir = "android/app/src/main/res"
+          icon_src = Image.open("public/pwa-512x512.png").convert("RGBA")
+          mask_src = Image.open("public/pwa-maskable-512x512.png").convert("RGBA")
+
+          densities = {
+              "mipmap-mdpi": (48, 108),
+              "mipmap-hdpi": (72, 162),
+              "mipmap-xhdpi": (96, 216),
+              "mipmap-xxhdpi": (144, 324),
+              "mipmap-xxxhdpi": (192, 432),
+          }
+
+          for folder, (legacy_size, fg_size) in densities.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+
+              # Standard square launcher icon
+              legacy = icon_src.resize((legacy_size, legacy_size), Image.Resampling.LANCZOS)
+              legacy.save(os.path.join(out_dir, "ic_launcher.png"))
+
+              # Round launcher icon
+              mask = Image.new("L", (legacy_size, legacy_size), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, legacy_size - 1, legacy_size - 1), fill=255)
+              round_icon = Image.new("RGBA", (legacy_size, legacy_size), (0, 0, 0, 0))
+              round_icon.paste(legacy, (0, 0), mask)
+              round_icon.save(os.path.join(out_dir, "ic_launcher_round.png"))
+
+              # Adaptive icon foreground (uses full-bleed maskable emblem with safe zone)
+              fg = mask_src.resize((fg_size, fg_size), Image.Resampling.LANCZOS)
+              fg.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+
+          # Set adaptive icon background color to deep emerald #0F5C4A
+          bg_xml = os.path.join(res_dir, "values", "ic_launcher_background.xml")
+          if os.path.exists(bg_xml):
+              with open(bg_xml, "r", encoding="utf-8") as f:
+                  content = f.read()
+              content = content.replace("#FFFFFF", "#0F5C4A").replace("#ffffff", "#0F5C4A")
+              with open(bg_xml, "w", encoding="utf-8") as f:
+                  f.write(content)
+          PY
+
+      - name: Check signing secrets
+        id: signing_check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Missing signing secrets! Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Repo -> Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Build unsigned Release APK & AAB
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Upload APK Artifact
+      - name: Sign & verify Release APK and AAB
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS_PATH="$RUNNER_TEMP/release.keystore"
+          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KS_PATH"
+
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="$RUNNER_TEMP/app-release-aligned.apk"
+          SIGNED_APK="release-out/mihrab-adhkar-release.apk"
+          UNSIGNED_AAB="android/app/build/outputs/bundle/release/app-release.aab"
+          SIGNED_AAB="release-out/mihrab-adhkar-release.aab"
+
+          mkdir -p release-out
+
+          # Align & sign APK (APKPure & direct install ready)
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KS_PATH" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$SIGNED_APK"
+
+          # Sign AAB (Google Play ready)
+          cp "$UNSIGNED_AAB" "$SIGNED_AAB"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$KS_PATH" \
+            -storepass:env KEYSTORE_PASSWORD \
+            -keypass:env KEY_PASSWORD \
+            "$SIGNED_AAB" \
+            "$KEY_ALIAS"
+
+          rm -f "$KS_PATH" "$ALIGNED_APK"
+
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/app-release-aligned.apk"
+
+      - name: Upload Signed Release APK (APKPure Ready)
         uses: actions/upload-artifact@v4
         with:
-          name: mihrab-adhkar-offline-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: mihrab-adhkar-signed-release-apk
+          path: release-out/mihrab-adhkar-release.apk
+
+      - name: Upload Signed Release AAB (Google Play Ready)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mihrab-adhkar-signed-release-aab
+          path: release-out/mihrab-adhkar-release.aab
