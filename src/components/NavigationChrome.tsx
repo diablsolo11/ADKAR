@@ -1,0 +1,111 @@
+import { Bookmark, BookOpen, CircleDot, HeartHandshake, Plus } from 'lucide-react';
+import { AppTab } from '../types/adhkar';
+
+interface NavigationChromeProps {
+  activeTab: AppTab;
+  onSelectTab: (tab: AppTab) => void;
+  onOpenAddDhikr: () => void;
+}
+
+const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
+  { id: 'adhkar', label: 'الأذكار', icon: BookOpen },
+  { id: 'tasbih', label: 'المسبحة', icon: CircleDot },
+  { id: 'duas', label: 'الأدعية', icon: HeartHandshake },
+  { id: 'favorites', label: 'المفضلة', icon: Bookmark },
+];
+
+export function NavigationChrome({
+  activeTab,
+  onSelectTab,
+  onOpenAddDhikr,
+}: NavigationChromeProps) {
+  return (
+    <>
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-[#F6F7F5]/92 dark:bg-[#0C1210]/92 backdrop-blur-md border-b border-[#E5E8E3] dark:border-[#22302B]">
+        <div className="max-w-7xl mx-auto h-[54px] md:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+          {/* Zone 1: Single Text Element Wordmark */}
+          <button
+            type="button"
+            onClick={() => onSelectTab('adhkar')}
+            className="font-dhikr text-xl sm:text-2xl font-bold tracking-tight text-[#141F1B] dark:text-[#EDF2EF] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            مِحراب الأذكار
+          </button>
+
+          {/* Zone 2: 4 Single-Line Clean Text Nav Links (Desktop) */}
+          <nav
+            aria-label="التنقل الرئيسي"
+            className="hidden md:flex items-center gap-7"
+          >
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'text-[#0F5C4A] dark:text-[#4BC5A6]'
+                      : 'text-[#52625B] dark:text-[#94A8A0] hover:text-[#141F1B] dark:hover:text-[#EDF2EF]'
+                  }`}
+                >
+                  {item.label}
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 inset-x-0 h-[2px] bg-[#0F5C4A] dark:bg-[#2CA587] rounded-full"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: 1 Primary Action Button */}
+          <div className="flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAddDhikr}
+              className="min-h-[38px] md:min-h-[40px] px-3.5 md:px-4 py-2 rounded-xl bg-[#0F5C4A] dark:bg-[#2CA587] text-white dark:text-[#081511] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#0C4C3D] dark:hover:bg-[#35B998] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>إضافة ذكر</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Fixed Bottom Navigation Bar (Natural Thumb Zone, <= 15% aggregate sticky cap) */}
+      <nav
+        aria-label="التنقل السفلي"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-[#131C19]/95 backdrop-blur-md border-t border-[#E5E8E3] dark:border-[#22302B]"
+      >
+        <div className="h-14 grid grid-cols-4 items-center">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab(item.id)}
+              className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                isActive
+                  ? 'text-[#0F5C4A] dark:text-[#4BC5A6]'
+                  : 'text-[#62726B] dark:text-[#849991]'
+              }`}
+            >
+              <Icon className="w-5 h-5" aria-hidden="true" />
+              <span className="text-[11px] font-medium whitespace-nowrap">
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+        </div>
+      </nav>
+    </>
+  );
+}

@@ -1,0 +1,19 @@
+{
+  "appId": "com.mihrab.adhkar",
+  "appName": "مِحراب الأذكار",
+  "webDir": "dist",
+  "backgroundColor": "#0F5C4A",
+  "android": {
+    "backgroundColor": "#0F5C4A",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0F5C4A",
+      "showSpinner": false
+    }
+  }
+}

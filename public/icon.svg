@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#136F5A"/>
+      <stop offset="100%" stop-color="#0B4739"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E7CA8A"/>
+      <stop offset="100%" stop-color="#C89E4F"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle outer geometric frame -->
+  <rect x="36" y="36" width="440" height="440" rx="84" fill="none" stroke="#E7CA8A" stroke-opacity="0.22" stroke-width="3"/>
+  <!-- Mihrab Horseshoe Arch -->
+  <path d="M148 398 L148 258 C148 188 202 128 256 102 C310 128 364 188 364 258 L364 398 Z"
+        fill="#F6F7F5" fill-opacity="0.09" stroke="url(#gold)" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Inner Arch Contour -->
+  <path d="M174 398 L174 260 C174 205 214 156 256 134 C298 156 338 205 338 260 L338 398"
+        fill="none" stroke="#F6F7F5" stroke-opacity="0.88" stroke-width="6" stroke-linecap="round"/>
+  <!-- Base Threshold Line -->
+  <line x1="126" y1="398" x2="386" y2="398" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"/>
+  <!-- Minimalist Crescent -->
+  <path d="M276 226 A44 44 0 1 1 232 186 A34 34 0 1 0 276 226 Z"
+        fill="url(#gold)" transform="translate(-8, 42)"/>
+  <!-- Eight-point Star Dot -->
+  <g transform="translate(279, 250)" fill="#F6F7F5">
+    <rect x="-8" y="-8" width="16" height="16" rx="2"/>
+    <rect x="-8" y="-8" width="16" height="16" rx="2" transform="rotate(45)"/>
+  </g>
+</svg>
