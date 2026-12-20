@@ -128,10 +128,11 @@ jobs:
           if [ "$USE_EXISTING" = "false" ]; then
             ALIAS="mihrab"
             GEN_PASS="$(openssl rand -hex 16)"
-            KS_PASS="${KS_PASS:-$GEN_PASS}"
-            K_PASS="${K_PASS:-$KS_PASS}"
+            KS_PASS="$GEN_PASS"
+            K_PASS="$GEN_PASS"
 
             keytool -genkeypair -v \
+              -storetype PKCS12 \
               -keystore "$KS_PATH" \
               -alias "$ALIAS" \
               -keyalg RSA \
@@ -145,8 +146,7 @@ jobs:
             cp "$KS_PATH" "$RUNNER_TEMP/ks-backup/release.keystore"
             {
               echo "KEY_ALIAS=$ALIAS"
-              echo "Keep release.keystore and your password safe for future app updates on APKPure / Google Play."
-              echo "If you had not set KEYSTORE_PASSWORD, a random password was generated during this run."
+              echo "Keep release.keystore and keystore-credentials.txt safe for future app updates on APKPure / Google Play."
             } > "$RUNNER_TEMP/ks-backup/README.txt"
             # Save backup copy of credentials ONLY inside the private artifact
             {
@@ -161,6 +161,8 @@ jobs:
             echo "auto_generated=false" >> "$GITHUB_OUTPUT"
           fi
 
+          echo "::add-mask::$KS_PASS"
+          echo "::add-mask::$K_PASS"
           echo "EFFECTIVE_ALIAS=$ALIAS" >> "$GITHUB_ENV"
           echo "EFFECTIVE_KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
           echo "EFFECTIVE_K_PASS=$K_PASS" >> "$GITHUB_ENV"
