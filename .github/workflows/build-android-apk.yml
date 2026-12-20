@@ -67,22 +67,18 @@ jobs:
               out_dir = os.path.join(res_dir, folder)
               os.makedirs(out_dir, exist_ok=True)
 
-              # Standard square launcher icon
               legacy = icon_src.resize((legacy_size, legacy_size), Image.Resampling.LANCZOS)
               legacy.save(os.path.join(out_dir, "ic_launcher.png"))
 
-              # Round launcher icon
               mask = Image.new("L", (legacy_size, legacy_size), 0)
               ImageDraw.Draw(mask).ellipse((0, 0, legacy_size - 1, legacy_size - 1), fill=255)
               round_icon = Image.new("RGBA", (legacy_size, legacy_size), (0, 0, 0, 0))
               round_icon.paste(legacy, (0, 0), mask)
               round_icon.save(os.path.join(out_dir, "ic_launcher_round.png"))
 
-              # Adaptive icon foreground (uses full-bleed maskable emblem with safe zone)
               fg = mask_src.resize((fg_size, fg_size), Image.Resampling.LANCZOS)
               fg.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
 
-          # Set adaptive icon background color to deep emerald #0F5C4A
           bg_xml = os.path.join(res_dir, "values", "ic_launcher_background.xml")
           if os.path.exists(bg_xml):
               with open(bg_xml, "r", encoding="utf-8") as f:
@@ -92,29 +88,14 @@ jobs:
                   f.write(content)
           PY
 
-      - name: Check signing secrets
-        id: signing_check
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Missing signing secrets! Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Repo -> Settings -> Secrets and variables -> Actions."
-            exit 1
-          fi
-
       - name: Build unsigned Release APK & AAB
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon
 
-      - name: Sign & verify Release APK and AAB
+      - name: Prepare signing keystore (use secret or auto-generate in private repo)
+        id: prepare_ks
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -123,8 +104,71 @@ jobs:
         run: |
           set -euo pipefail
           KS_PATH="$RUNNER_TEMP/release.keystore"
-          echo "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KS_PATH"
+          USE_EXISTING="false"
 
+          ALIAS="${KEY_ALIAS:-mihrab}"
+          KS_PASS="${KEYSTORE_PASSWORD:-}"
+          K_PASS="${KEY_PASSWORD:-$KS_PASS}"
+
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KS_PASS" ]; then
+            if printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KS_PATH" 2>/dev/null; then
+              if keytool -list -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$ALIAS" > /dev/null 2>&1; then
+                USE_EXISTING="true"
+                echo "Using provided GitHub Secret keystore."
+              else
+                echo "::warning::Provided KEYSTORE_BASE64 did not match password/alias; generating a new keystore automatically."
+                rm -f "$KS_PATH"
+              fi
+            else
+              echo "::warning::Provided KEYSTORE_BASE64 was not valid Base64; generating a new keystore automatically."
+              rm -f "$KS_PATH"
+            fi
+          fi
+
+          if [ "$USE_EXISTING" = "false" ]; then
+            ALIAS="mihrab"
+            GEN_PASS="$(openssl rand -hex 16)"
+            KS_PASS="${KS_PASS:-$GEN_PASS}"
+            K_PASS="${K_PASS:-$KS_PASS}"
+
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -alias "$ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KS_PASS" \
+              -keypass "$K_PASS" \
+              -dname "CN=Mihrab Al-Adhkar, OU=Mobile, O=Mihrab, L=Algiers, S=Algiers, C=DZ"
+
+            mkdir -p "$RUNNER_TEMP/ks-backup"
+            cp "$KS_PATH" "$RUNNER_TEMP/ks-backup/release.keystore"
+            {
+              echo "KEY_ALIAS=$ALIAS"
+              echo "Keep release.keystore and your password safe for future app updates on APKPure / Google Play."
+              echo "If you had not set KEYSTORE_PASSWORD, a random password was generated during this run."
+            } > "$RUNNER_TEMP/ks-backup/README.txt"
+            # Save backup copy of credentials ONLY inside the private artifact
+            {
+              echo "KEY_ALIAS=$ALIAS"
+              echo "KEYSTORE_PASSWORD=$KS_PASS"
+              echo "KEY_PASSWORD=$K_PASS"
+            } > "$RUNNER_TEMP/ks-backup/keystore-credentials.txt"
+            base64 -w 0 "$KS_PATH" > "$RUNNER_TEMP/ks-backup/KEYSTORE_BASE64.txt"
+
+            echo "auto_generated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "auto_generated=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "EFFECTIVE_ALIAS=$ALIAS" >> "$GITHUB_ENV"
+          echo "EFFECTIVE_KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          echo "EFFECTIVE_K_PASS=$K_PASS" >> "$GITHUB_ENV"
+
+      - name: Sign & verify Release APK and AAB
+        run: |
+          set -euo pipefail
+          KS_PATH="$RUNNER_TEMP/release.keystore"
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED_APK="$RUNNER_TEMP/app-release-aligned.apk"
@@ -134,31 +178,25 @@ jobs:
 
           mkdir -p release-out
 
-          # Align & sign APK (APKPure & direct install ready)
           "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED_APK" "$ALIGNED_APK"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KS_PATH" \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD \
-            --key-pass env:KEY_PASSWORD \
+            --ks-key-alias "$EFFECTIVE_ALIAS" \
+            --ks-pass env:EFFECTIVE_KS_PASS \
+            --key-pass env:EFFECTIVE_K_PASS \
             --out "$SIGNED_APK" \
             "$ALIGNED_APK"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$SIGNED_APK"
 
-          # Sign AAB (Google Play ready)
           cp "$UNSIGNED_AAB" "$SIGNED_AAB"
           jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
             -keystore "$KS_PATH" \
-            -storepass:env KEYSTORE_PASSWORD \
-            -keypass:env KEY_PASSWORD \
+            -storepass:env EFFECTIVE_KS_PASS \
+            -keypass:env EFFECTIVE_K_PASS \
             "$SIGNED_AAB" \
-            "$KEY_ALIAS"
+            "$EFFECTIVE_ALIAS"
 
           rm -f "$KS_PATH" "$ALIGNED_APK"
-
-      - name: Cleanup keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/app-release-aligned.apk"
 
       - name: Upload Signed Release APK (APKPure Ready)
         uses: actions/upload-artifact@v4
@@ -171,3 +209,15 @@ jobs:
         with:
           name: mihrab-adhkar-signed-release-aab
           path: release-out/mihrab-adhkar-release.aab
+
+      - name: Upload Private Keystore Backup (Save Once for Updates)
+        if: steps.prepare_ks.outputs.auto_generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: KEEP-PRIVATE-signing-keystore-backup
+          path: ${{ runner.temp }}/ks-backup/
+          retention-days: 7
+
+      - name: Cleanup temporary keystore files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/release.keystore" "$RUNNER_TEMP/app-release-aligned.apk" "$RUNNER_TEMP/ks-backup"
