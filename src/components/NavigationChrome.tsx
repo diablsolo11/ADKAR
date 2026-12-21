@@ -1,10 +1,11 @@
-import { Bookmark, BookOpen, CircleDot, HeartHandshake, Plus } from 'lucide-react';
+import { Bookmark, BookOpen, CircleDot, HeartHandshake, Moon, Sun } from 'lucide-react';
 import { AppTab } from '../types/adhkar';
 
 interface NavigationChromeProps {
   activeTab: AppTab;
+  theme: 'light' | 'dark';
   onSelectTab: (tab: AppTab) => void;
-  onOpenAddDhikr: () => void;
+  onToggleTheme: () => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
@@ -16,8 +17,9 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
 
 export function NavigationChrome({
   activeTab,
+  theme,
   onSelectTab,
-  onOpenAddDhikr,
+  onToggleTheme,
 }: NavigationChromeProps) {
   return (
     <>
@@ -63,15 +65,26 @@ export function NavigationChrome({
             })}
           </nav>
 
-          {/* Zone 3: 1 Primary Action Button */}
+          {/* Zone 3: Theme Toggle Button */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={onOpenAddDhikr}
-              className="min-h-[38px] md:min-h-[40px] px-3.5 md:px-4 py-2 rounded-xl bg-[#0F5C4A] dark:bg-[#2CA587] text-white dark:text-[#081511] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#0C4C3D] dark:hover:bg-[#35B998] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'التبديل إلى الوضع النهاري'
+                  : 'التبديل إلى الوضع الليلي'
+              }
+              className="min-h-[38px] min-w-[38px] md:min-h-[40px] md:px-3.5 rounded-xl border border-[#DCE1DA] dark:border-[#273832] bg-white/80 dark:bg-[#131C19] text-[#141F1B] dark:text-[#EDF2EF] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#ECEFE9] dark:hover:bg-[#1B2723] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>إضافة ذكر</span>
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-[#D4AF66]" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#0F5C4A]" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">
+                {theme === 'dark' ? 'نهاري' : 'ليلي'}
+              </span>
             </button>
           </div>
         </div>
@@ -83,27 +96,27 @@ export function NavigationChrome({
         className="md:hidden fixed bottom-0 inset-x-0 z-40 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-[#131C19]/95 backdrop-blur-md border-t border-[#E5E8E3] dark:border-[#22302B]"
       >
         <div className="h-14 grid grid-cols-4 items-center">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectTab(item.id)}
-              className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                isActive
-                  ? 'text-[#0F5C4A] dark:text-[#4BC5A6]'
-                  : 'text-[#62726B] dark:text-[#849991]'
-              }`}
-            >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[11px] font-medium whitespace-nowrap">
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                className={`h-full flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-[#0F5C4A] dark:text-[#4BC5A6]'
+                    : 'text-[#62726B] dark:text-[#849991]'
+                }`}
+              >
+                <Icon className="w-5 h-5" aria-hidden="true" />
+                <span className="text-[11px] font-medium whitespace-nowrap">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </nav>
     </>

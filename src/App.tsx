@@ -21,7 +21,6 @@ import { HeroSanctuary } from './components/HeroSanctuary';
 import { DhikrCard } from './components/DhikrCard';
 import { FocusReaderModal } from './components/FocusReaderModal';
 import { TasbihView } from './components/TasbihView';
-import { AddDhikrModal } from './components/AddDhikrModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -41,7 +40,6 @@ export default function App() {
     resetDhikr,
     resetCategoryCounts,
     toggleFavorite,
-    addCustomDhikr,
     deleteCustomDhikr,
     incrementTasbih,
     resetTasbihSession,
@@ -58,7 +56,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('adhkar');
   const [activeCategory, setActiveCategory] = useState<CategoryId>('morning');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [focusState, setFocusState] = useState<{
     items: DhikrItem[];
     index: number;
@@ -157,12 +154,13 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F6F7F5] dark:bg-[#0C1210] text-[#141F1B] dark:text-[#EDF2EF] pb-16 md:pb-0">
       <NavigationChrome
         activeTab={activeTab}
+        theme={state.theme}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           setSearchQuery('');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onOpenAddDhikr={() => setIsAddModalOpen(true)}
+        onToggleTheme={toggleTheme}
       />
 
       <main className="flex-1">
@@ -616,22 +614,6 @@ export default function App() {
           onToggleFavorite={toggleFavorite}
         />
       )}
-
-      {/* Add Custom Dhikr Sheet / Modal */}
-      <AddDhikrModal
-        isOpen={isAddModalOpen}
-        defaultCategory={activeTab === 'duas' ? 'duas' : activeCategory}
-        onClose={() => setIsAddModalOpen(false)}
-        onSave={(payload) => {
-          addCustomDhikr(payload);
-          if (payload.category === 'duas') {
-            setActiveTab('duas');
-          } else {
-            setActiveTab('adhkar');
-            setActiveCategory(payload.category);
-          }
-        }}
-      />
     </div>
   );
 }
