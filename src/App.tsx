@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
   Eye,
@@ -63,6 +63,20 @@ export default function App() {
   } | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    const bg = showSplash
+      ? '#0B3A2E'
+      : state.theme === 'dark'
+        ? '#0C1210'
+        : '#F6F7F5';
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', bg);
+    }
+  }, [showSplash, state.theme]);
 
   const adhkarSectionRef = useRef<HTMLDivElement | null>(null);
 

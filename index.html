@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" style="background-color:#0B3A2E">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -15,10 +15,10 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#F6F7F5" />
+    <meta name="theme-color" content="#0B3A2E" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="مِحراب" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
@@ -30,9 +30,145 @@
       href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: #0B3A2E;
+      }
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at center, #125B48 0%, #0B3A2E 52%, #051E17 100%);
+        padding: 2.5rem 1.5rem;
+        box-sizing: border-box;
+        user-select: none;
+        overflow: hidden;
+      }
+      #boot-splash .bs-frame {
+        position: absolute;
+        inset: 1rem;
+        border-radius: 28px;
+        border: 1px solid rgba(228, 194, 122, 0.2);
+        pointer-events: none;
+      }
+      @media (min-width: 640px) {
+        #boot-splash .bs-frame { inset: 1.5rem; }
+      }
+      #boot-splash .bs-dot-top,
+      #boot-splash .bs-dot-bottom {
+        position: absolute;
+        left: 50%;
+        width: 6px;
+        height: 6px;
+        background: rgba(228, 194, 122, 0.55);
+        transform: translateX(-50%) rotate(45deg);
+      }
+      #boot-splash .bs-dot-top { top: -3px; }
+      #boot-splash .bs-dot-bottom { bottom: -3px; }
+      #boot-splash .bs-stack {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      #boot-splash .bs-title {
+        margin: 0;
+        font-family: "Amiri", "Traditional Arabic", Georgia, serif;
+        font-size: 2.25rem;
+        font-weight: 700;
+        color: #F9F4E8;
+        text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      }
+      #boot-splash .bs-divider {
+        margin: 0.875rem 0 2rem;
+        display: flex;
+        align-items: center;
+        gap: 0.625rem;
+      }
+      #boot-splash .bs-line-r {
+        height: 1px;
+        width: 3rem;
+        background: linear-gradient(to left, transparent, rgba(223, 186, 111, 0.85));
+      }
+      #boot-splash .bs-line-l {
+        height: 1px;
+        width: 3rem;
+        background: linear-gradient(to right, transparent, rgba(223, 186, 111, 0.85));
+      }
+      #boot-splash .bs-diamond {
+        width: 6px;
+        height: 6px;
+        transform: rotate(45deg);
+        border: 1px solid rgba(223, 186, 111, 0.9);
+        background: rgba(223, 186, 111, 0.3);
+      }
+      #boot-splash .bs-icon-box {
+        width: 8rem;
+        height: 8rem;
+        border-radius: 30px;
+        overflow: hidden;
+        background: #0F5C4A;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(228, 194, 122, 0.5);
+      }
+      #boot-splash .bs-icon-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      #boot-splash .bs-credit {
+        margin-top: 2.75rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.375rem;
+        font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+      }
+      #boot-splash .bs-made {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: rgba(216, 229, 222, 0.85);
+      }
+      #boot-splash .bs-fox {
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: 0.26em;
+        color: #E4C27A;
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+      }
+    </style>
   </head>
-  <body class="bg-[#F6F7F5] text-[#141F1B] dark:bg-[#0C1210] dark:text-[#EDF2EF] antialiased selection:bg-[#0F5C4A]/15 selection:text-[#0F5C4A] dark:selection:bg-[#2CA587]/25 dark:selection:text-[#EDF2EF]">
-    <div id="root"></div>
+  <body class="text-[#141F1B] dark:text-[#EDF2EF] antialiased selection:bg-[#0F5C4A]/15 selection:text-[#0F5C4A] dark:selection:bg-[#2CA587]/25 dark:selection:text-[#EDF2EF]">
+    <div id="root">
+      <div id="boot-splash" aria-hidden="true">
+        <div class="bs-frame">
+          <span class="bs-dot-top"></span>
+          <span class="bs-dot-bottom"></span>
+        </div>
+        <div class="bs-stack">
+          <h1 class="bs-title">مِحراب الأذكار</h1>
+          <div class="bs-divider">
+            <span class="bs-line-r"></span>
+            <span class="bs-diamond"></span>
+            <span class="bs-line-l"></span>
+          </div>
+          <div class="bs-icon-box">
+            <img src="/pwa-maskable-512x512.png" alt="" loading="eager" decoding="sync" />
+          </div>
+          <div class="bs-credit">
+            <span class="bs-made">من صنع</span>
+            <span dir="ltr" class="bs-fox">RED FOX</span>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

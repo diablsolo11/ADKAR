@@ -81,13 +81,6 @@ export function useAdhkarStore() {
     } else {
       root.classList.remove('dark');
     }
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute(
-        'content',
-        state.theme === 'dark' ? '#0C1210' : '#F6F7F5'
-      );
-    }
   }, [state.theme]);
 
   const allAdhkar = useMemo<DhikrItem[]>(
