@@ -52,58 +52,60 @@
   animation: gentle-pulse-ring 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@keyframes splash-title-enter {
+@keyframes splash-grand-settle {
   0% {
-    opacity: 0;
-    transform: translateY(-16px);
+    transform: scale(1.07);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes splash-icon-enter {
-  0% {
-    opacity: 0;
-    transform: scale(0.84);
-  }
-  100% {
-    opacity: 1;
     transform: scale(1);
   }
 }
 
-@keyframes splash-line-enter {
+@keyframes splash-sheen-sweep {
   0% {
+    transform: translateX(-140%) skewX(-20deg);
     opacity: 0;
-    transform: scaleX(0);
+  }
+  20% {
+    opacity: 0.7;
+  }
+  75% {
+    opacity: 0.5;
   }
   100% {
-    opacity: 1;
-    transform: scaleX(1);
+    transform: translateX(190%) skewX(-20deg);
+    opacity: 0;
   }
 }
 
-@keyframes splash-credit-enter {
+@keyframes splash-gold-shimmer {
   0% {
-    opacity: 0;
-    transform: translateY(14px);
+    background-position: 180% center;
   }
   100% {
-    opacity: 1;
-    transform: translateY(0);
+    background-position: -80% center;
+  }
+}
+
+@keyframes splash-geometry-drift {
+  0% {
+    transform: rotate(-8deg) scale(1.05);
+    opacity: 0.45;
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 0.85;
   }
 }
 
 @keyframes splash-halo-breathe {
   0%, 100% {
-    opacity: 0.28;
+    opacity: 0.35;
     transform: scale(1);
   }
   50% {
-    opacity: 0.5;
-    transform: scale(1.06);
+    opacity: 0.62;
+    transform: scale(1.08);
   }
 }
 
@@ -114,7 +116,7 @@
   }
   100% {
     opacity: 0;
-    transform: scale(1.04);
+    transform: scale(1.05);
   }
 }
 
@@ -125,32 +127,44 @@
   }
   100% {
     opacity: 0;
-    transform: translateY(-12px) scale(0.96);
+    transform: translateY(-16px) scale(0.96);
   }
 }
 
-.splash-title-in {
-  animation: splash-title-enter 720ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+.splash-grand-in {
+  animation: splash-grand-settle 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.splash-line-in {
-  animation: splash-line-enter 680ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+.splash-sheen {
+  animation: splash-sheen-sweep 1150ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
-.splash-icon-in {
-  animation: splash-icon-enter 760ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+.splash-gold-text {
+  background-image: linear-gradient(
+    110deg,
+    #c89c4c 0%,
+    #e8cb83 36%,
+    #fff4d1 50%,
+    #e8cb83 64%,
+    #c89c4c 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: splash-gold-shimmer 1650ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
 }
 
-.splash-credit-in {
-  animation: splash-credit-enter 720ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
+.splash-geometry-in {
+  animation: splash-geometry-drift 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .splash-halo {
-  animation: splash-halo-breathe 2.2s ease-in-out infinite;
+  animation: splash-halo-breathe 2.4s ease-in-out infinite;
 }
 
 .splash-exit {
-  animation: splash-screen-exit 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splash-screen-exit 580ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
 .splash-content-out {
@@ -162,13 +176,17 @@
     scroll-behavior: auto;
   }
   .animate-bead-ring,
-  .splash-title-in,
-  .splash-line-in,
-  .splash-icon-in,
-  .splash-credit-in,
+  .splash-grand-in,
+  .splash-sheen,
+  .splash-gold-text,
+  .splash-geometry-in,
   .splash-halo,
   .splash-exit,
   .splash-content-out {
     animation: none;
+  }
+  .splash-gold-text {
+    background-image: none;
+    color: #e4c27a;
   }
 }
