@@ -1,5 +1,20 @@
 let audioCtx: AudioContext | null = null;
 
+interface CapacitorHapticsPlugin {
+  impact?: (options: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }) => Promise<void>;
+  vibrate?: (options: { duration: number }) => Promise<void>;
+  notification?: (options: { type: 'SUCCESS' | 'WARNING' | 'ERROR' }) => Promise<void>;
+}
+
+interface WindowWithCapacitor extends Window {
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    Plugins?: {
+      Haptics?: CapacitorHapticsPlugin;
+    };
+  };
+}
+
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioContextCtor =
@@ -67,10 +82,42 @@ export function playCompletionChime(enabled: boolean): void {
   }
 }
 
-export function triggerHaptic(pattern: number | number[] = 10): void {
+export function triggerHaptic(
+  kind: 'tap' | 'complete' = 'tap',
+  enabled = true
+): void {
+  if (!enabled || typeof window === 'undefined') return;
+
+  // Prefer native Capacitor Haptics plugin inside Android APK when available
+  const cap = (window as WindowWithCapacitor).Capacitor;
+  const nativeHaptics = cap?.Plugins?.Haptics;
+  if (cap?.isNativePlatform?.() && nativeHaptics) {
+    try {
+      if (kind === 'complete') {
+        if (nativeHaptics.notification) {
+          nativeHaptics.notification({ type: 'SUCCESS' }).catch(() => {});
+          return;
+        }
+        if (nativeHaptics.vibrate) {
+          nativeHaptics.vibrate({ duration: 85 }).catch(() => {});
+          return;
+        }
+      } else if (nativeHaptics.vibrate) {
+        nativeHaptics.vibrate({ duration: 30 }).catch(() => {});
+        return;
+      } else if (nativeHaptics.impact) {
+        nativeHaptics.impact({ style: 'MEDIUM' }).catch(() => {});
+        return;
+      }
+    } catch {
+      // Fall through to Web Vibration API
+    }
+  }
+
+  // Standard Web Vibration API (PWA / Chrome / WebView with VIBRATE permission)
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
-      navigator.vibrate(pattern);
+      navigator.vibrate(kind === 'complete' ? [45, 60, 75] : 30);
     } catch {
       // Ignore vibration errors
     }

@@ -9,11 +9,20 @@ import {
   Search,
   Smartphone,
   Sun,
+  Vibrate,
+  VibrateOff,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { AppTab, CategoryId, DhikrItem, FontScale, ThemeMode } from './types/adhkar';
+import {
+  AppTab,
+  CategoryId,
+  DhikrItem,
+  FontScale,
+  NumeralSystem,
+  ThemeMode,
+} from './types/adhkar';
 import { CATEGORIES } from './data/adhkarData';
 import { useAdhkarStore } from './hooks/useAdhkarStore';
 import { formatArabicNumber } from './utils/date';
@@ -25,6 +34,8 @@ import { TasbihView } from './components/TasbihView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SplashScreen } from './components/SplashScreen';
+import { RemindersModal } from './components/RemindersModal';
+import { listenToNotificationOpens } from './utils/notifications';
 
 const FONT_OPTIONS: { id: FontScale; label: string }[] = [
   { id: 'sm', label: 'صغير' },
@@ -36,6 +47,11 @@ const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
   { id: 'system', label: 'تلقائي' },
   { id: 'light', label: 'فاتح' },
   { id: 'dark', label: 'داكن' },
+];
+
+const NUMERAL_OPTIONS: { id: NumeralSystem; label: string; aria: string }[] = [
+  { id: 'western', label: '123', aria: 'الأرقام المغاربية 123' },
+  { id: 'eastern', label: '١٢٣', aria: 'الأرقام المشرقية ١٢٣' },
 ];
 
 export default function App() {
@@ -58,9 +74,13 @@ export default function App() {
     deleteCustomTasbihPhrase,
     setFontScale,
     toggleSound,
+    toggleVibration,
     toggleShowVirtue,
     setThemeMode,
     cycleThemeMode,
+    setNumeralSystem,
+    updateReminderSlot,
+    enableSuggestedReminders,
   } = useAdhkarStore();
 
   const [activeTab, setActiveTab] = useState<AppTab>('adhkar');
@@ -72,6 +92,12 @@ export default function App() {
   } | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [showSplash, setShowSplash] = useState(true);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+
+  const hasActiveReminders =
+    state.reminders.morning.enabled ||
+    state.reminders.evening.enabled ||
+    state.reminders.sleep.enabled;
 
   useEffect(() => {
     const bg = showSplash
@@ -86,6 +112,18 @@ export default function App() {
       metaTheme.setAttribute('content', bg);
     }
   }, [showSplash, resolvedTheme]);
+
+  useEffect(() => {
+    return listenToNotificationOpens((category) => {
+      setShowSplash(false);
+      setActiveTab('adhkar');
+      setActiveCategory(category);
+      setSearchQuery('');
+      window.setTimeout(() => {
+        adhkarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    });
+  }, []);
 
   const adhkarSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -181,12 +219,14 @@ export default function App() {
       <NavigationChrome
         activeTab={activeTab}
         themeMode={state.theme}
+        hasActiveReminders={hasActiveReminders}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           setSearchQuery('');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onCycleTheme={cycleThemeMode}
+        onOpenReminders={() => setIsRemindersOpen(true)}
       />
 
       <main className={`flex-1 ${!showSplash ? 'app-reveal-in' : ''}`}>
@@ -199,6 +239,8 @@ export default function App() {
             lifetimeCount={state.tasbihTotalLifetime}
             target={state.tasbihTarget}
             soundEnabled={state.soundEnabled}
+            vibrationEnabled={state.vibrationEnabled}
+            numeralSystem={state.numeralSystem}
             onIncrement={incrementTasbih}
             onResetSession={resetTasbihSession}
             onSelectPhrase={selectTasbihPhrase}
@@ -206,6 +248,7 @@ export default function App() {
             onAddPhrase={addCustomTasbihPhrase}
             onDeletePhrase={deleteCustomTasbihPhrase}
             onToggleSound={toggleSound}
+            onToggleVibration={toggleVibration}
           />
         ) : (
           <>
@@ -218,6 +261,7 @@ export default function App() {
                   tasbihLifetime={state.tasbihTotalLifetime}
                   streakDays={state.streakDays}
                   favoritesCount={state.favorites.length}
+                  numeralSystem={state.numeralSystem}
                   onStartRecommended={handleStartRecommended}
                   onOpenTasbih={() => setActiveTab('tasbih')}
                 />
@@ -289,7 +333,7 @@ export default function App() {
                               <span>
                                 {isDone
                                   ? 'أُتمّ الورد كاملاً'
-                                  : `${formatArabicNumber(stats.done)} من ${formatArabicNumber(stats.total)} مكتمل`}
+                                  : `${formatArabicNumber(stats.done, state.numeralSystem)} من ${formatArabicNumber(stats.total, state.numeralSystem)} مكتمل`}
                               </span>
                               <span className="font-medium text-[#0F5C4A] dark:text-[#4BC5A6]">
                                 اقرأ الآن
@@ -342,7 +386,7 @@ export default function App() {
                         </div>
                         <div className="flex items-center sm:flex-col sm:items-end justify-between gap-2 shrink-0">
                           <span className="text-xs font-medium text-[#5B6B64] dark:text-[#8EA199] tabular-nums whitespace-nowrap">
-                            {formatArabicNumber(stats.done)} من {formatArabicNumber(stats.total)} مكتمل
+                            {formatArabicNumber(stats.done, state.numeralSystem)} من {formatArabicNumber(stats.total, state.numeralSystem)} مكتمل
                           </span>
                           <span className="text-sm font-semibold text-[#0F5C4A] dark:text-[#4BC5A6] whitespace-nowrap">
                             افتح الأذكار والأدعية
@@ -489,6 +533,21 @@ export default function App() {
                     <span>الصوت</span>
                   </button>
 
+                  {/* Vibration Toggle */}
+                  <button
+                    type="button"
+                    onClick={toggleVibration}
+                    aria-label={state.vibrationEnabled ? 'إيقاف الاهتزاز' : 'تفعيل الاهتزاز'}
+                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E8E3] dark:border-[#24342E] text-xs font-medium text-[#52625B] dark:text-[#94A8A0] hover:text-[#141F1B] dark:hover:text-[#EDF2EF] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {state.vibrationEnabled ? (
+                      <Vibrate className="w-3.5 h-3.5 text-[#0F5C4A] dark:text-[#4BC5A6]" aria-hidden="true" />
+                    ) : (
+                      <VibrateOff className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>الاهتزاز</span>
+                  </button>
+
                   {/* Theme Mode 3-Way Control: Auto (Phone) / Light / Dark */}
                   <div
                     role="group"
@@ -517,6 +576,33 @@ export default function App() {
                             <Moon className="w-3.5 h-3.5" aria-hidden="true" />
                           )}
                           <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Numeral System Toggle: Maghrebi (123) / Mashriqi (١٢٣) */}
+                  <div
+                    role="group"
+                    aria-label="نظام الأرقام"
+                    className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#F2F4F1] dark:bg-[#182420]"
+                  >
+                    {NUMERAL_OPTIONS.map((opt) => {
+                      const active = state.numeralSystem === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setNumeralSystem(opt.id)}
+                          aria-label={opt.aria}
+                          aria-pressed={active}
+                          className={`min-h-[34px] px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'bg-white dark:bg-[#23342E] text-[#0F5C4A] dark:text-[#4BC5A6] shadow-xs'
+                              : 'text-[#52625B] dark:text-[#8EA199] hover:text-[#141F1B] dark:hover:text-[#EDF2EF]'
+                          }`}
+                        >
+                          {opt.label}
                         </button>
                       );
                     })}
@@ -554,7 +640,7 @@ export default function App() {
                                 : 'bg-white dark:bg-[#131C19] border border-[#E5E8E3] dark:border-[#22302B] text-[#4B5B54] dark:text-[#94A8A0]'
                             }`}
                           >
-                            {cat.shortName} · {formatArabicNumber(stats.done)}/{formatArabicNumber(stats.total)}
+                            {cat.shortName} · {formatArabicNumber(stats.done, state.numeralSystem)}/{formatArabicNumber(stats.total, state.numeralSystem)}
                           </button>
                         );
                       })}
@@ -599,7 +685,7 @@ export default function App() {
                                     : 'text-[#6A7A73] dark:text-[#849991]'
                                 }`}
                               >
-                                {formatArabicNumber(stats.done)} / {formatArabicNumber(stats.total)}
+                                {formatArabicNumber(stats.done, state.numeralSystem)} / {formatArabicNumber(stats.total, state.numeralSystem)}
                               </span>
                             </button>
                           );
@@ -646,6 +732,7 @@ export default function App() {
                         isFavorite={state.favorites.includes(dhikr.id)}
                         fontScale={state.fontScale}
                         showVirtue={state.showVirtue}
+                        numeralSystem={state.numeralSystem}
                         onIncrement={incrementDhikr}
                         onReset={resetDhikr}
                         onToggleFavorite={toggleFavorite}
@@ -697,6 +784,7 @@ export default function App() {
           dailyCounts={state.dailyCounts}
           favorites={state.favorites}
           fontScale={state.fontScale}
+          numeralSystem={state.numeralSystem}
           onClose={() => setFocusState(null)}
           onChangeIndex={(index) =>
             setFocusState((prev) => (prev ? { ...prev, index } : null))
@@ -704,6 +792,17 @@ export default function App() {
           onIncrement={incrementDhikr}
           onReset={resetDhikr}
           onToggleFavorite={toggleFavorite}
+        />
+      )}
+
+      {/* Daily Adhkar Reminders Modal */}
+      {isRemindersOpen && (
+        <RemindersModal
+          reminders={state.reminders}
+          numeralSystem={state.numeralSystem}
+          onClose={() => setIsRemindersOpen(false)}
+          onUpdateSlot={updateReminderSlot}
+          onEnableSuggested={enableSuggestedReminders}
         />
       )}
     </div>

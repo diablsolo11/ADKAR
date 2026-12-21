@@ -1,4 +1,5 @@
 import {
+  Bell,
   Bookmark,
   BookOpen,
   CircleDot,
@@ -12,8 +13,10 @@ import { AppTab, ThemeMode } from '../types/adhkar';
 interface NavigationChromeProps {
   activeTab: AppTab;
   themeMode: ThemeMode;
+  hasActiveReminders: boolean;
   onSelectTab: (tab: AppTab) => void;
   onCycleTheme: () => void;
+  onOpenReminders: () => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
@@ -41,8 +44,10 @@ const THEME_META: Record<ThemeMode, { label: string; aria: string }> = {
 export function NavigationChrome({
   activeTab,
   themeMode,
+  hasActiveReminders,
   onSelectTab,
   onCycleTheme,
+  onOpenReminders,
 }: NavigationChromeProps) {
   const themeInfo = THEME_META[themeMode];
 
@@ -50,7 +55,7 @@ export function NavigationChrome({
     <>
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-[#F6F7F5]/92 dark:bg-[#0C1210]/92 backdrop-blur-md border-b border-[#E5E8E3] dark:border-[#22302B]">
-        <div className="max-w-7xl mx-auto h-[54px] md:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto h-[54px] md:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 md:gap-8">
           {/* Zone 1: Single Text Element Wordmark */}
           <button
             type="button"
@@ -90,8 +95,30 @@ export function NavigationChrome({
             })}
           </nav>
 
-          {/* Zone 3: Theme Mode Cycle Button (Auto / Light / Dark) */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Reminders Bell + Theme Mode Cycle Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenReminders}
+              aria-label="إعدادات تذكيرات الأذكار اليومية"
+              className="relative min-h-[38px] min-w-[38px] md:min-h-[40px] md:min-w-[40px] rounded-xl border border-[#DCE1DA] dark:border-[#273832] bg-white/80 dark:bg-[#131C19] text-[#141F1B] dark:text-[#EDF2EF] inline-flex items-center justify-center hover:bg-[#ECEFE9] dark:hover:bg-[#1B2723] transition-colors shrink-0 cursor-pointer"
+            >
+              <Bell
+                className={`w-4 h-4 ${
+                  hasActiveReminders
+                    ? 'text-[#0F5C4A] dark:text-[#4BC5A6]'
+                    : 'text-[#52625B] dark:text-[#94A8A0]'
+                }`}
+                aria-hidden="true"
+              />
+              {hasActiveReminders && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 left-2 w-2 h-2 rounded-full bg-[#0F5C4A] dark:bg-[#2CA587]"
+                />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={onCycleTheme}

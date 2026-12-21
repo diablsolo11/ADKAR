@@ -12,6 +12,17 @@ export type FontScale = 'sm' | 'md' | 'lg';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export type NumeralSystem = 'western' | 'eastern';
+
+export type ReminderSlotId = 'morning' | 'evening' | 'sleep';
+
+export interface ReminderSlot {
+  enabled: boolean;
+  time: string; // HH:mm 24-hour format
+}
+
+export type ReminderSettings = Record<ReminderSlotId, ReminderSlot>;
+
 export interface DhikrItem {
   id: string;
   category: CategoryId;
@@ -54,7 +65,10 @@ export interface PersistedState {
   streakDays: number;
   lastActiveDateKey: string | null;
   soundEnabled: boolean;
+  vibrationEnabled: boolean;
   showVirtue: boolean;
   fontScale: FontScale;
   theme: ThemeMode;
+  numeralSystem: NumeralSystem;
+  reminders: ReminderSettings;
 }

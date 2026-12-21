@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { CategoryId } from '../types/adhkar';
+import { CategoryId, NumeralSystem } from '../types/adhkar';
 import {
   formatArabicNumber,
   formatGregorianArabicDate,
   formatHijriDate,
+  formatTextDigits,
   getTimeOfDayContext,
 } from '../utils/date';
 
@@ -14,6 +15,7 @@ interface HeroSanctuaryProps {
   tasbihLifetime: number;
   streakDays: number;
   favoritesCount: number;
+  numeralSystem: NumeralSystem;
   onStartRecommended: (category: CategoryId) => void;
   onOpenTasbih: () => void;
 }
@@ -24,13 +26,14 @@ export function HeroSanctuary({
   tasbihLifetime,
   streakDays,
   favoritesCount,
+  numeralSystem,
   onStartRecommended,
   onOpenTasbih,
 }: HeroSanctuaryProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const ctx = getTimeOfDayContext();
-  const hijri = formatHijriDate();
-  const gregorian = formatGregorianArabicDate();
+  const hijri = formatHijriDate(new Date(), numeralSystem);
+  const gregorian = formatGregorianArabicDate(new Date(), numeralSystem);
 
   return (
     <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-8">
@@ -95,10 +98,10 @@ export function HeroSanctuary({
           {/* Measured Contrast Scrim for Quranic Verse */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-6 sm:p-8">
             <p className="dhikr-text text-xl sm:text-2xl text-white leading-relaxed">
-              {ctx.verse}
+              {formatTextDigits(ctx.verse, numeralSystem)}
             </p>
             <p className="mt-2 text-xs text-white/80">
-              {ctx.verseRef}
+              {formatTextDigits(ctx.verseRef, numeralSystem)}
             </p>
           </div>
         </div>
@@ -111,9 +114,9 @@ export function HeroSanctuary({
             أذكار اليوم المكتملة
           </p>
           <p className="mt-1.5 text-2xl font-bold text-[#141F1B] dark:text-[#EDF2EF] tabular-nums">
-            {formatArabicNumber(completedToday)}
+            {formatArabicNumber(completedToday, numeralSystem)}
             <span className="text-sm font-normal text-[#6B7B74] dark:text-[#859A92] mr-1.5">
-              / {formatArabicNumber(totalAdhkarCount)}
+              / {formatArabicNumber(totalAdhkarCount, numeralSystem)}
             </span>
           </p>
         </div>
@@ -123,7 +126,7 @@ export function HeroSanctuary({
             إجمالي التسبيحات
           </p>
           <p className="mt-1.5 text-2xl font-bold text-[#141F1B] dark:text-[#EDF2EF] tabular-nums">
-            {formatArabicNumber(tasbihLifetime)}
+            {formatArabicNumber(tasbihLifetime, numeralSystem)}
           </p>
         </div>
 
@@ -132,7 +135,7 @@ export function HeroSanctuary({
             أيام المواظبة
           </p>
           <p className="mt-1.5 text-2xl font-bold text-[#0F5C4A] dark:text-[#4BC5A6] tabular-nums">
-            {formatArabicNumber(streakDays)}
+            {formatArabicNumber(streakDays, numeralSystem)}
             <span className="text-sm font-normal text-[#6B7B74] dark:text-[#859A92] mr-1.5">
               {streakDays === 1 ? 'يوم' : 'أيام'}
             </span>
@@ -144,7 +147,7 @@ export function HeroSanctuary({
             الأذكار المحفوظة
           </p>
           <p className="mt-1.5 text-2xl font-bold text-[#141F1B] dark:text-[#EDF2EF] tabular-nums">
-            {formatArabicNumber(favoritesCount)}
+            {formatArabicNumber(favoritesCount, numeralSystem)}
           </p>
         </div>
       </div>

@@ -1,15 +1,19 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   CategoryId,
   DhikrItem,
   FontScale,
+  NumeralSystem,
   PersistedState,
+  ReminderSlot,
+  ReminderSlotId,
   TasbihPhrase,
   ThemeMode,
 } from '../types/adhkar';
 import { DEFAULT_TASBIH_PHRASES, INITIAL_ADHKAR } from '../data/adhkarData';
 import { getTodayDateKey, getYesterdayDateKey } from '../utils/date';
 import { playBeadClick, playCompletionChime, triggerHaptic } from '../utils/sound';
+import { DEFAULT_REMINDERS, syncScheduledReminders } from '../utils/notifications';
 
 const STORAGE_KEY = 'mihrab_adhkar_state_v1';
 
@@ -28,9 +32,16 @@ function createDefaultState(): PersistedState {
     streakDays: 0,
     lastActiveDateKey: null,
     soundEnabled: true,
+    vibrationEnabled: true,
     showVirtue: true,
     fontScale: 'md',
     theme: 'system',
+    numeralSystem: 'western',
+    reminders: {
+      morning: { ...DEFAULT_REMINDERS.morning },
+      evening: { ...DEFAULT_REMINDERS.evening },
+      sleep: { ...DEFAULT_REMINDERS.sleep },
+    },
   };
 }
 
@@ -58,6 +69,20 @@ function loadInitialState(): PersistedState {
       dailyCounts: isNewDay ? {} : parsed.dailyCounts ?? {},
       streakDays,
       lastActiveDateKey: lastActive,
+      reminders: {
+        morning: {
+          ...DEFAULT_REMINDERS.morning,
+          ...(parsed.reminders?.morning ?? {}),
+        },
+        evening: {
+          ...DEFAULT_REMINDERS.evening,
+          ...(parsed.reminders?.evening ?? {}),
+        },
+        sleep: {
+          ...DEFAULT_REMINDERS.sleep,
+          ...(parsed.reminders?.sleep ?? {}),
+        },
+      },
     };
   } catch {
     return fallback;
@@ -66,6 +91,8 @@ function loadInitialState(): PersistedState {
 
 export function useAdhkarStore() {
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const stateRef = useRef<PersistedState>(state);
+  stateRef.current = state;
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -106,6 +133,10 @@ export function useAdhkarStore() {
     }
   }, [resolvedTheme]);
 
+  useEffect(() => {
+    syncScheduledReminders(state.reminders).catch(() => {});
+  }, [state.reminders]);
+
   const allAdhkar = useMemo<DhikrItem[]>(
     () => [...state.customAdhkar, ...INITIAL_ADHKAR],
     [state.customAdhkar]
@@ -131,28 +162,33 @@ export function useAdhkarStore() {
   };
 
   const incrementDhikr = useCallback((dhikr: DhikrItem) => {
+    const snap = stateRef.current;
+    const current = snap.dailyCounts[dhikr.id] ?? 0;
+    if (current >= dhikr.targetCount) {
+      return;
+    }
+    const next = current + 1;
+    const reachedTarget = next === dhikr.targetCount;
+
+    if (reachedTarget) {
+      playCompletionChime(snap.soundEnabled);
+      triggerHaptic('complete', snap.vibrationEnabled);
+    } else {
+      playBeadClick(snap.soundEnabled);
+      triggerHaptic('tap', snap.vibrationEnabled);
+    }
+
     setState((prev) => {
-      const current = prev.dailyCounts[dhikr.id] ?? 0;
-      if (current >= dhikr.targetCount) {
+      const prevCount = prev.dailyCounts[dhikr.id] ?? 0;
+      if (prevCount >= dhikr.targetCount) {
         return prev;
       }
-      const next = current + 1;
-      const reachedTarget = next === dhikr.targetCount;
-
-      if (reachedTarget) {
-        playCompletionChime(prev.soundEnabled);
-        triggerHaptic([14, 40, 22]);
-      } else {
-        playBeadClick(prev.soundEnabled);
-        triggerHaptic(8);
-      }
-
       return {
         ...prev,
         ...markActivityToday(prev),
         dailyCounts: {
           ...prev.dailyCounts,
-          [dhikr.id]: next,
+          [dhikr.id]: prevCount + 1,
         },
         tasbihTotalLifetime: prev.tasbihTotalLifetime + 1,
       };
@@ -244,26 +280,25 @@ export function useAdhkarStore() {
   }, []);
 
   const incrementTasbih = useCallback(() => {
-    setState((prev) => {
-      const nextSession = prev.tasbihSessionCount + 1;
-      const reachedTarget =
-        prev.tasbihTarget > 0 && nextSession % prev.tasbihTarget === 0;
+    const snap = stateRef.current;
+    const nextSession = snap.tasbihSessionCount + 1;
+    const reachedTarget =
+      snap.tasbihTarget > 0 && nextSession % snap.tasbihTarget === 0;
 
-      if (reachedTarget) {
-        playCompletionChime(prev.soundEnabled);
-        triggerHaptic([16, 40, 26]);
-      } else {
-        playBeadClick(prev.soundEnabled);
-        triggerHaptic(10);
-      }
+    if (reachedTarget) {
+      playCompletionChime(snap.soundEnabled);
+      triggerHaptic('complete', snap.vibrationEnabled);
+    } else {
+      playBeadClick(snap.soundEnabled);
+      triggerHaptic('tap', snap.vibrationEnabled);
+    }
 
-      return {
-        ...prev,
-        ...markActivityToday(prev),
-        tasbihSessionCount: nextSession,
-        tasbihTotalLifetime: prev.tasbihTotalLifetime + 1,
-      };
-    });
+    setState((prev) => ({
+      ...prev,
+      ...markActivityToday(prev),
+      tasbihSessionCount: prev.tasbihSessionCount + 1,
+      tasbihTotalLifetime: prev.tasbihTotalLifetime + 1,
+    }));
   }, []);
 
   const resetTasbihSession = useCallback(() => {
@@ -339,6 +374,14 @@ export function useAdhkarStore() {
     setState((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
   }, []);
 
+  const toggleVibration = useCallback(() => {
+    const nextEnabled = !stateRef.current.vibrationEnabled;
+    if (nextEnabled) {
+      triggerHaptic('tap', true);
+    }
+    setState((prev) => ({ ...prev, vibrationEnabled: nextEnabled }));
+  }, []);
+
   const toggleShowVirtue = useCallback(() => {
     setState((prev) => ({ ...prev, showVirtue: !prev.showVirtue }));
   }, []);
@@ -357,6 +400,37 @@ export function useAdhkarStore() {
             : 'system';
       return { ...prev, theme: next };
     });
+  }, []);
+
+  const setNumeralSystem = useCallback((numeralSystem: NumeralSystem) => {
+    setState((prev) => ({ ...prev, numeralSystem }));
+  }, []);
+
+  const updateReminderSlot = useCallback(
+    (slot: ReminderSlotId, patch: Partial<ReminderSlot>) => {
+      setState((prev) => ({
+        ...prev,
+        reminders: {
+          ...prev.reminders,
+          [slot]: {
+            ...prev.reminders[slot],
+            ...patch,
+          },
+        },
+      }));
+    },
+    []
+  );
+
+  const enableSuggestedReminders = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      reminders: {
+        morning: { enabled: true, time: DEFAULT_REMINDERS.morning.time },
+        evening: { enabled: true, time: DEFAULT_REMINDERS.evening.time },
+        sleep: { enabled: true, time: DEFAULT_REMINDERS.sleep.time },
+      },
+    }));
   }, []);
 
   const completedTodayCount = useMemo(() => {
@@ -386,8 +460,12 @@ export function useAdhkarStore() {
     deleteCustomTasbihPhrase,
     setFontScale,
     toggleSound,
+    toggleVibration,
     toggleShowVirtue,
     setThemeMode,
     cycleThemeMode,
+    setNumeralSystem,
+    updateReminderSlot,
+    enableSuggestedReminders,
   };
 }

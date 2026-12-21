@@ -7,8 +7,8 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { DhikrItem, FontScale } from '../types/adhkar';
-import { formatArabicNumber } from '../utils/date';
+import { DhikrItem, FontScale, NumeralSystem } from '../types/adhkar';
+import { formatArabicNumber, formatTextDigits } from '../utils/date';
 
 interface DhikrCardProps {
   dhikr: DhikrItem;
@@ -16,6 +16,7 @@ interface DhikrCardProps {
   isFavorite: boolean;
   fontScale: FontScale;
   showVirtue: boolean;
+  numeralSystem: NumeralSystem;
   onIncrement: (dhikr: DhikrItem) => void;
   onReset: (id: string) => void;
   onToggleFavorite: (id: string) => void;
@@ -35,6 +36,7 @@ export function DhikrCard({
   isFavorite,
   fontScale,
   showVirtue,
+  numeralSystem,
   onIncrement,
   onReset,
   onToggleFavorite,
@@ -61,7 +63,7 @@ export function DhikrCard({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(dhikr.text);
+      await navigator.clipboard.writeText(formatTextDigits(dhikr.text, numeralSystem));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -102,12 +104,12 @@ export function DhikrCard({
               </h3>
             )}
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5B6B64] dark:text-[#8EA199]">
-              {dhikr.source && <span>{dhikr.source}</span>}
+              {dhikr.source && <span>{formatTextDigits(dhikr.source, numeralSystem)}</span>}
               {dhikr.source && <span aria-hidden="true">·</span>}
               <span className="tabular-nums">
                 {dhikr.targetCount === 1
                   ? 'مرة واحدة'
-                  : `${formatArabicNumber(dhikr.targetCount)} مرات`}
+                  : `${formatArabicNumber(dhikr.targetCount, numeralSystem)} مرات`}
               </span>
               {isCompleted && (
                 <>
@@ -162,7 +164,7 @@ export function DhikrCard({
               {isCompleted ? (
                 <Check className="w-4 h-4" aria-hidden="true" />
               ) : (
-                formatArabicNumber(remaining)
+                formatArabicNumber(remaining, numeralSystem)
               )}
             </span>
           </div>
@@ -172,7 +174,7 @@ export function DhikrCard({
         <p
           className={`dhikr-text text-[#141F1B] dark:text-[#F1F5F3] tracking-normal ${FONT_SIZE_CLASS[fontScale]}`}
         >
-          {dhikr.text}
+          {formatTextDigits(dhikr.text, numeralSystem)}
         </p>
 
         {/* Optional Virtue / Benefit */}
@@ -272,7 +274,7 @@ export function DhikrCard({
           >
             {isCompleted
               ? 'أُتمّ الذكر'
-              : `عدّ (${formatArabicNumber(count)} / ${formatArabicNumber(dhikr.targetCount)})`}
+              : `عدّ (${formatArabicNumber(count, numeralSystem)} / ${formatArabicNumber(dhikr.targetCount, numeralSystem)})`}
           </button>
         </div>
       </div>

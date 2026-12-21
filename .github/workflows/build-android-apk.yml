@@ -40,9 +40,25 @@ jobs:
 
       - name: Install Capacitor 7 & create Android project
         run: |
-          npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install --legacy-peer-deps @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/haptics@7 @capacitor/local-notifications@7
           npx cap add android
           npx cap sync android
+          python3 - <<'PY'
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              content = f.read()
+          perms = [
+              '<uses-permission android:name="android.permission.VIBRATE" />',
+              '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />',
+          ]
+          missing = [p for p in perms if p not in content]
+          if missing:
+              block = "\n".join(f"    {p}" for p in missing)
+              content = content.replace("<application", f"{block}\n\n    <application", 1)
+              with open(manifest_path, "w", encoding="utf-8") as f:
+                  f.write(content)
+          PY
 
       - name: Apply Mihrab app icons & seamless deep-emerald splash theme
         run: |

@@ -7,8 +7,8 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { DhikrItem, FontScale } from '../types/adhkar';
-import { formatArabicNumber } from '../utils/date';
+import { DhikrItem, FontScale, NumeralSystem } from '../types/adhkar';
+import { formatArabicNumber, formatTextDigits } from '../utils/date';
 
 interface FocusReaderModalProps {
   items: DhikrItem[];
@@ -16,6 +16,7 @@ interface FocusReaderModalProps {
   dailyCounts: Record<string, number>;
   favorites: string[];
   fontScale: FontScale;
+  numeralSystem: NumeralSystem;
   onClose: () => void;
   onChangeIndex: (index: number) => void;
   onIncrement: (dhikr: DhikrItem) => void;
@@ -29,6 +30,7 @@ export function FocusReaderModal({
   dailyCounts,
   favorites,
   fontScale,
+  numeralSystem,
   onClose,
   onChangeIndex,
   onIncrement,
@@ -103,7 +105,7 @@ export function FocusReaderModal({
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            {formatArabicNumber(currentIndex + 1)} من {formatArabicNumber(items.length)}
+            {formatArabicNumber(currentIndex + 1, numeralSystem)} من {formatArabicNumber(items.length, numeralSystem)}
           </span>
         </div>
 
@@ -153,15 +155,15 @@ export function FocusReaderModal({
             </p>
           )}
           <div className="flex items-center justify-center gap-2 text-xs text-[#5B6B64] dark:text-[#8EA199] mb-8">
-            {current.source && <span>{current.source}</span>}
+            {current.source && <span>{formatTextDigits(current.source, numeralSystem)}</span>}
             {current.source && <span aria-hidden="true">·</span>}
             <span className="tabular-nums">
-              التكرار: {formatArabicNumber(current.targetCount)}
+              التكرار: {formatArabicNumber(current.targetCount, numeralSystem)}
             </span>
           </div>
 
           <p className={`dhikr-text text-[#141F1B] dark:text-[#F1F5F3] ${fontClass}`}>
-            {current.text}
+            {formatTextDigits(current.text, numeralSystem)}
           </p>
 
           {current.virtue && (
@@ -211,7 +213,7 @@ export function FocusReaderModal({
                 </>
               ) : (
                 <span>
-                  سبّح · متبقي {formatArabicNumber(remaining)}
+                  سبّح · متبقي {formatArabicNumber(remaining, numeralSystem)}
                 </span>
               )}
             </button>
@@ -230,7 +232,7 @@ export function FocusReaderModal({
 
         {/* Micro progress readout */}
         <div className="max-w-3xl mx-auto mt-2 text-center text-[11px] text-[#6A7A73] dark:text-[#7E948C] hidden sm:block tabular-nums">
-          اضغط مفتاح المسافة للعدّ السريع · نسبة إنجاز هذا الذكر {formatArabicNumber(Math.round(progress * 100))}٪
+          اضغط مفتاح المسافة للعدّ السريع · نسبة إنجاز هذا الذكر {formatArabicNumber(Math.round(progress * 100), numeralSystem)}{numeralSystem === 'eastern' ? '٪' : '%'}
         </div>
       </div>
     </div>

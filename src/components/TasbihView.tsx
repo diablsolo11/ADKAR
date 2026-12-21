@@ -1,6 +1,14 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Plus, RotateCcw, Trash2, Volume2, VolumeX } from 'lucide-react';
-import { TasbihPhrase } from '../types/adhkar';
+import {
+  Plus,
+  RotateCcw,
+  Trash2,
+  Vibrate,
+  VibrateOff,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { NumeralSystem, TasbihPhrase } from '../types/adhkar';
 import { formatArabicNumber } from '../utils/date';
 
 interface TasbihViewProps {
@@ -10,6 +18,8 @@ interface TasbihViewProps {
   lifetimeCount: number;
   target: number;
   soundEnabled: boolean;
+  vibrationEnabled: boolean;
+  numeralSystem: NumeralSystem;
   onIncrement: () => void;
   onResetSession: () => void;
   onSelectPhrase: (id: string) => void;
@@ -17,12 +27,13 @@ interface TasbihViewProps {
   onAddPhrase: (arabic: string, defaultTarget: number) => void;
   onDeletePhrase: (id: string) => void;
   onToggleSound: () => void;
+  onToggleVibration: () => void;
 }
 
 const TARGET_OPTIONS = [
-  { value: 33, label: '٣٣' },
-  { value: 99, label: '٩٩' },
-  { value: 100, label: '١٠٠' },
+  { value: 33, label: '33' },
+  { value: 99, label: '99' },
+  { value: 100, label: '100' },
   { value: 0, label: 'مفتوح' },
 ];
 
@@ -33,6 +44,8 @@ export function TasbihView({
   lifetimeCount,
   target,
   soundEnabled,
+  vibrationEnabled,
+  numeralSystem,
   onIncrement,
   onResetSession,
   onSelectPhrase,
@@ -40,6 +53,7 @@ export function TasbihView({
   onAddPhrase,
   onDeletePhrase,
   onToggleSound,
+  onToggleVibration,
 }: TasbihViewProps) {
   const [pulseKey, setPulseKey] = useState(0);
   const [newPhraseText, setNewPhraseText] = useState('');
@@ -145,7 +159,9 @@ export function TasbihView({
                       : 'text-[#52625B] dark:text-[#8EA199] hover:text-[#141F1B] dark:hover:text-[#EDF2EF]'
                   }`}
                 >
-                  {opt.label}
+                  {opt.value > 0
+                    ? formatArabicNumber(opt.value, numeralSystem)
+                    : opt.label}
                 </button>
               );
             })}
@@ -223,11 +239,11 @@ export function TasbihView({
               {/* Center Numeric Readout */}
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                 <span className="text-5xl sm:text-6xl font-bold text-[#141F1B] dark:text-[#F2F6F4] tabular-nums">
-                  {formatArabicNumber(currentCycleCount)}
+                  {formatArabicNumber(currentCycleCount, numeralSystem)}
                 </span>
                 <span className="mt-2 text-xs text-[#5B6B64] dark:text-[#8EA199] tabular-nums">
                   {target > 0
-                    ? `من ${formatArabicNumber(target)}`
+                    ? `من ${formatArabicNumber(target, numeralSystem)}`
                     : 'عدّ مفتوح'}
                 </span>
                 <span className="mt-3 text-xs font-medium text-[#0F5C4A] dark:text-[#4BC5A6]">
@@ -243,7 +259,7 @@ export function TasbihView({
               <span>
                 الجلسة:{' '}
                 <strong className="font-semibold text-[#141F1B] dark:text-[#EDF2EF]">
-                  {formatArabicNumber(sessionCount)}
+                  {formatArabicNumber(sessionCount, numeralSystem)}
                 </strong>
               </span>
               {target > 0 && (
@@ -252,7 +268,7 @@ export function TasbihView({
                   <span>
                     الدورات:{' '}
                     <strong className="font-semibold text-[#0F5C4A] dark:text-[#4BC5A6]">
-                      {formatArabicNumber(completedCycles)}
+                      {formatArabicNumber(completedCycles, numeralSystem)}
                     </strong>
                   </span>
                 </>
@@ -261,12 +277,12 @@ export function TasbihView({
               <span>
                 الإجمالي:{' '}
                 <strong className="font-semibold text-[#141F1B] dark:text-[#EDF2EF]">
-                  {formatArabicNumber(lifetimeCount)}
+                  {formatArabicNumber(lifetimeCount, numeralSystem)}
                 </strong>
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onToggleSound}
@@ -278,7 +294,21 @@ export function TasbihView({
                 ) : (
                   <VolumeX className="w-4 h-4" aria-hidden="true" />
                 )}
-                <span>{soundEnabled ? 'الصوت مفعل' : 'صامت'}</span>
+                <span>{soundEnabled ? 'الصوت' : 'صامت'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleVibration}
+                aria-label={vibrationEnabled ? 'إيقاف الاهتزاز' : 'تفعيل الاهتزاز'}
+                className="min-h-[42px] px-3.5 rounded-xl border border-[#DCE1DA] dark:border-[#273832] text-xs font-medium text-[#141F1B] dark:text-[#EDF2EF] inline-flex items-center gap-1.5 hover:bg-[#F2F4F1] dark:hover:bg-[#1B2723] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {vibrationEnabled ? (
+                  <Vibrate className="w-4 h-4 text-[#0F5C4A] dark:text-[#4BC5A6]" aria-hidden="true" />
+                ) : (
+                  <VibrateOff className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>الاهتزاز</span>
               </button>
 
               <button
@@ -397,7 +427,7 @@ export function TasbihView({
                     <p className="mt-1 text-xs text-[#5B6B64] dark:text-[#8EA199] tabular-nums">
                       {phrase.subtitle} ·{' '}
                       {phrase.defaultTarget > 0
-                        ? `${formatArabicNumber(phrase.defaultTarget)} مرة`
+                        ? `${formatArabicNumber(phrase.defaultTarget, numeralSystem)} مرة`
                         : 'مفتوح'}
                     </p>
                   </button>
