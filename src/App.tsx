@@ -7,7 +7,6 @@ import {
   Moon,
   RotateCcw,
   Search,
-  Smartphone,
   Sun,
   Vibrate,
   VibrateOff,
@@ -21,7 +20,6 @@ import {
   DhikrItem,
   FontScale,
   NumeralSystem,
-  ThemeMode,
 } from './types/adhkar';
 import { CATEGORIES } from './data/adhkarData';
 import { useAdhkarStore } from './hooks/useAdhkarStore';
@@ -52,8 +50,7 @@ const FONT_OPTIONS: { id: FontScale; label: string }[] = [
   { id: 'lg', label: 'كبير' },
 ];
 
-const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
-  { id: 'system', label: 'تلقائي' },
+const THEME_OPTIONS: { id: 'light' | 'dark'; label: string }[] = [
   { id: 'light', label: 'فاتح' },
   { id: 'dark', label: 'داكن' },
 ];
@@ -280,14 +277,14 @@ export default function App() {
       {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
       <NavigationChrome
         activeTab={activeTab}
-        themeMode={state.theme}
+        resolvedTheme={resolvedTheme}
         hasActiveReminders={hasActiveReminders}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           setSearchQuery('');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onCycleTheme={cycleThemeMode}
+        onToggleTheme={cycleThemeMode}
         onOpenReminders={() => setIsRemindersOpen(true)}
       />
 
@@ -610,14 +607,14 @@ export default function App() {
                     <span>الاهتزاز</span>
                   </button>
 
-                  {/* Theme Mode 3-Way Control: Auto (Phone) / Light / Dark */}
+                  {/* Theme Mode 2-Way Control: Light / Dark (auto-initialized from phone) */}
                   <div
                     role="group"
                     aria-label="مظهر التطبيق"
                     className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#F2F4F1] dark:bg-[#182420]"
                   >
                     {THEME_OPTIONS.map((opt) => {
-                      const active = state.theme === opt.id;
+                      const active = resolvedTheme === opt.id;
                       return (
                         <button
                           key={opt.id}
@@ -630,9 +627,7 @@ export default function App() {
                               : 'text-[#52625B] dark:text-[#8EA199] hover:text-[#141F1B] dark:hover:text-[#EDF2EF]'
                           }`}
                         >
-                          {opt.id === 'system' ? (
-                            <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
-                          ) : opt.id === 'light' ? (
+                          {opt.id === 'light' ? (
                             <Sun className="w-3.5 h-3.5" aria-hidden="true" />
                           ) : (
                             <Moon className="w-3.5 h-3.5" aria-hidden="true" />

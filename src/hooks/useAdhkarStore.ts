@@ -504,15 +504,18 @@ export function useAdhkarStore() {
 
   const cycleThemeMode = useCallback(() => {
     setState((prev) => {
-      const next: ThemeMode =
+      const currentResolved: 'light' | 'dark' =
         prev.theme === 'system'
-          ? 'light'
-          : prev.theme === 'light'
+          ? systemPrefersDark
             ? 'dark'
-            : 'system';
-      return { ...prev, theme: next };
+            : 'light'
+          : prev.theme;
+      return {
+        ...prev,
+        theme: currentResolved === 'dark' ? 'light' : 'dark',
+      };
     });
-  }, []);
+  }, [systemPrefersDark]);
 
   const setNumeralSystem = useCallback((numeralSystem: NumeralSystem) => {
     setState((prev) => ({ ...prev, numeralSystem }));

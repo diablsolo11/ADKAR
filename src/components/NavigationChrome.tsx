@@ -5,17 +5,16 @@ import {
   CircleDot,
   HeartHandshake,
   Moon,
-  Smartphone,
   Sun,
 } from 'lucide-react';
-import { AppTab, ThemeMode } from '../types/adhkar';
+import { AppTab } from '../types/adhkar';
 
 interface NavigationChromeProps {
   activeTab: AppTab;
-  themeMode: ThemeMode;
+  resolvedTheme: 'light' | 'dark';
   hasActiveReminders: boolean;
   onSelectTab: (tab: AppTab) => void;
-  onCycleTheme: () => void;
+  onToggleTheme: () => void;
   onOpenReminders: () => void;
 }
 
@@ -26,30 +25,15 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
   { id: 'favorites', label: 'المفضلة', icon: Bookmark },
 ];
 
-const THEME_META: Record<ThemeMode, { label: string; aria: string }> = {
-  system: {
-    label: 'تلقائي',
-    aria: 'الوضع التلقائي حسب الهاتف — اضغط للتبديل إلى الفاتح',
-  },
-  light: {
-    label: 'فاتح',
-    aria: 'الوضع الفاتح — اضغط للتبديل إلى الداكن',
-  },
-  dark: {
-    label: 'داكن',
-    aria: 'الوضع الداكن — اضغط للتبديل إلى التلقائي حسب الهاتف',
-  },
-};
-
 export function NavigationChrome({
   activeTab,
-  themeMode,
+  resolvedTheme,
   hasActiveReminders,
   onSelectTab,
-  onCycleTheme,
+  onToggleTheme,
   onOpenReminders,
 }: NavigationChromeProps) {
-  const themeInfo = THEME_META[themeMode] ?? THEME_META.system;
+  const isDark = resolvedTheme === 'dark';
 
   return (
     <>
@@ -95,7 +79,7 @@ export function NavigationChrome({
             })}
           </nav>
 
-          {/* Zone 3: Reminders Bell + Theme Mode Cycle Button */}
+          {/* Zone 3: Reminders Bell + Clean Light/Dark Toggle */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -121,21 +105,20 @@ export function NavigationChrome({
 
             <button
               type="button"
-              onClick={onCycleTheme}
-              aria-label={themeInfo.aria}
+              onClick={onToggleTheme}
+              aria-label={
+                isDark
+                  ? 'الوضع الداكن — اضغط للتبديل إلى الفاتح'
+                  : 'الوضع الفاتح — اضغط للتبديل إلى الداكن'
+              }
               className="min-h-[38px] px-3 md:min-h-[40px] md:px-3.5 rounded-xl border border-[#DCE1DA] dark:border-[#273832] bg-white/80 dark:bg-[#131C19] text-[#141F1B] dark:text-[#EDF2EF] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#ECEFE9] dark:hover:bg-[#1B2723] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {themeMode === 'dark' ? (
+              {isDark ? (
                 <Moon className="w-4 h-4 text-[#D4AF66]" aria-hidden="true" />
-              ) : themeMode === 'light' ? (
-                <Sun className="w-4 h-4 text-[#0F5C4A]" aria-hidden="true" />
               ) : (
-                <Smartphone
-                  className="w-4 h-4 text-[#0F5C4A] dark:text-[#4BC5A6]"
-                  aria-hidden="true"
-                />
+                <Sun className="w-4 h-4 text-[#0F5C4A]" aria-hidden="true" />
               )}
-              <span>{themeInfo.label}</span>
+              <span>{isDark ? 'داكن' : 'فاتح'}</span>
             </button>
           </div>
         </div>
