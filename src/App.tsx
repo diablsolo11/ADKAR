@@ -23,6 +23,7 @@ import { FocusReaderModal } from './components/FocusReaderModal';
 import { TasbihView } from './components/TasbihView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { SplashScreen } from './components/SplashScreen';
 
 const FONT_OPTIONS: { id: FontScale; label: string }[] = [
   { id: 'sm', label: 'صغير' },
@@ -61,6 +62,7 @@ export default function App() {
     index: number;
   } | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [showSplash, setShowSplash] = useState(true);
 
   const adhkarSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -152,6 +154,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F5] dark:bg-[#0C1210] text-[#141F1B] dark:text-[#EDF2EF] pb-16 md:pb-0">
+      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
       <NavigationChrome
         activeTab={activeTab}
         theme={state.theme}
