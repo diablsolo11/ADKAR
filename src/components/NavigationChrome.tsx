@@ -1,11 +1,19 @@
-import { Bookmark, BookOpen, CircleDot, HeartHandshake, Moon, Sun } from 'lucide-react';
-import { AppTab } from '../types/adhkar';
+import {
+  Bookmark,
+  BookOpen,
+  CircleDot,
+  HeartHandshake,
+  Moon,
+  Smartphone,
+  Sun,
+} from 'lucide-react';
+import { AppTab, ThemeMode } from '../types/adhkar';
 
 interface NavigationChromeProps {
   activeTab: AppTab;
-  theme: 'light' | 'dark';
+  themeMode: ThemeMode;
   onSelectTab: (tab: AppTab) => void;
-  onToggleTheme: () => void;
+  onCycleTheme: () => void;
 }
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
@@ -15,12 +23,29 @@ const NAV_ITEMS: { id: AppTab; label: string; icon: typeof BookOpen }[] = [
   { id: 'favorites', label: 'المفضلة', icon: Bookmark },
 ];
 
+const THEME_META: Record<ThemeMode, { label: string; aria: string }> = {
+  system: {
+    label: 'تلقائي',
+    aria: 'الوضع التلقائي حسب الهاتف — اضغط للتبديل إلى الفاتح',
+  },
+  light: {
+    label: 'فاتح',
+    aria: 'الوضع الفاتح — اضغط للتبديل إلى الداكن',
+  },
+  dark: {
+    label: 'داكن',
+    aria: 'الوضع الداكن — اضغط للتبديل إلى التلقائي حسب الهاتف',
+  },
+};
+
 export function NavigationChrome({
   activeTab,
-  theme,
+  themeMode,
   onSelectTab,
-  onToggleTheme,
+  onCycleTheme,
 }: NavigationChromeProps) {
+  const themeInfo = THEME_META[themeMode];
+
   return (
     <>
       {/* Strict 3-Zone Top Bar Contract */}
@@ -65,32 +90,31 @@ export function NavigationChrome({
             })}
           </nav>
 
-          {/* Zone 3: Theme Toggle Button */}
+          {/* Zone 3: Theme Mode Cycle Button (Auto / Light / Dark) */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={onToggleTheme}
-              aria-label={
-                theme === 'dark'
-                  ? 'التبديل إلى الوضع النهاري'
-                  : 'التبديل إلى الوضع الليلي'
-              }
-              className="min-h-[38px] min-w-[38px] md:min-h-[40px] md:px-3.5 rounded-xl border border-[#DCE1DA] dark:border-[#273832] bg-white/80 dark:bg-[#131C19] text-[#141F1B] dark:text-[#EDF2EF] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#ECEFE9] dark:hover:bg-[#1B2723] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={onCycleTheme}
+              aria-label={themeInfo.aria}
+              className="min-h-[38px] px-3 md:min-h-[40px] md:px-3.5 rounded-xl border border-[#DCE1DA] dark:border-[#273832] bg-white/80 dark:bg-[#131C19] text-[#141F1B] dark:text-[#EDF2EF] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-[#ECEFE9] dark:hover:bg-[#1B2723] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-[#D4AF66]" aria-hidden="true" />
+              {themeMode === 'dark' ? (
+                <Moon className="w-4 h-4 text-[#D4AF66]" aria-hidden="true" />
+              ) : themeMode === 'light' ? (
+                <Sun className="w-4 h-4 text-[#0F5C4A]" aria-hidden="true" />
               ) : (
-                <Moon className="w-4 h-4 text-[#0F5C4A]" aria-hidden="true" />
+                <Smartphone
+                  className="w-4 h-4 text-[#0F5C4A] dark:text-[#4BC5A6]"
+                  aria-hidden="true"
+                />
               )}
-              <span className="hidden sm:inline">
-                {theme === 'dark' ? 'نهاري' : 'ليلي'}
-              </span>
+              <span>{themeInfo.label}</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Mobile Fixed Bottom Navigation Bar (Natural Thumb Zone, <= 15% aggregate sticky cap) */}
+      {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="التنقل السفلي"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 pb-[env(safe-area-inset-bottom)] bg-white/95 dark:bg-[#131C19]/95 backdrop-blur-md border-t border-[#E5E8E3] dark:border-[#22302B]"

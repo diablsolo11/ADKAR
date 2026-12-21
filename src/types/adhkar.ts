@@ -10,6 +10,8 @@ export type AppTab = 'adhkar' | 'tasbih' | 'duas' | 'favorites';
 
 export type FontScale = 'sm' | 'md' | 'lg';
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
 export interface DhikrItem {
   id: string;
   category: CategoryId;
@@ -54,5 +56,5 @@ export interface PersistedState {
   soundEnabled: boolean;
   showVirtue: boolean;
   fontScale: FontScale;
-  theme: 'light' | 'dark';
+  theme: ThemeMode;
 }

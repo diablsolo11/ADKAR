@@ -24,6 +24,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" as="image" href="/pwa-maskable-512x512.png" />
+    <link rel="preload" as="image" href="/red-fox-emblem.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -43,9 +44,9 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        background: radial-gradient(circle at center, #125B48 0%, #0B3A2E 52%, #051E17 100%);
-        padding: 2.5rem 1.5rem;
+        justify-content: space-between;
+        background: radial-gradient(circle at center, #13614D 0%, #0B3A2E 52%, #041B15 100%);
+        padding: calc(env(safe-area-inset-top, 0px) + 2.5rem) 1.5rem calc(env(safe-area-inset-bottom, 0px) + 2.75rem);
         box-sizing: border-box;
         user-select: none;
         overflow: hidden;
@@ -54,7 +55,7 @@
         position: absolute;
         inset: 1rem;
         border-radius: 28px;
-        border: 1px solid rgba(228, 194, 122, 0.2);
+        border: 1px solid rgba(228, 194, 122, 0.22);
         pointer-events: none;
       }
       @media (min-width: 640px) {
@@ -66,11 +67,12 @@
         left: 50%;
         width: 6px;
         height: 6px;
-        background: rgba(228, 194, 122, 0.55);
+        background: rgba(228, 194, 122, 0.6);
         transform: translateX(-50%) rotate(45deg);
       }
       #boot-splash .bs-dot-top { top: -3px; }
       #boot-splash .bs-dot-bottom { bottom: -3px; }
+      #boot-splash .bs-spacer { height: 2rem; flex-shrink: 0; }
       #boot-splash .bs-stack {
         position: relative;
         display: flex;
@@ -81,7 +83,8 @@
       #boot-splash .bs-title {
         margin: 0;
         font-family: "Amiri", "Traditional Arabic", Georgia, serif;
-        font-size: 2.25rem;
+        font-size: 2.35rem;
+        line-height: 1.25;
         font-weight: 700;
         color: #F9F4E8;
         text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
@@ -110,12 +113,12 @@
         background: rgba(223, 186, 111, 0.3);
       }
       #boot-splash .bs-icon-box {
-        width: 8rem;
-        height: 8rem;
+        width: 8.25rem;
+        height: 8.25rem;
         border-radius: 30px;
         overflow: hidden;
         background: #0F5C4A;
-        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(228, 194, 122, 0.5);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(228, 194, 122, 0.55);
       }
       #boot-splash .bs-icon-box img {
         width: 100%;
@@ -123,25 +126,36 @@
         object-fit: cover;
         display: block;
       }
-      #boot-splash .bs-credit {
-        margin-top: 2.75rem;
+      #boot-splash .bs-footer {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 0.375rem;
+        gap: 0.45rem;
         font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
       }
       #boot-splash .bs-made {
-        font-size: 0.75rem;
+        font-size: 0.72rem;
         font-weight: 500;
-        color: rgba(216, 229, 222, 0.85);
+        color: rgba(216, 229, 222, 0.82);
+      }
+      #boot-splash .bs-fox-row {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      #boot-splash .bs-fox-img {
+        width: 2.25rem;
+        height: 2.25rem;
+        object-fit: contain;
+        opacity: 0.95;
       }
       #boot-splash .bs-fox {
-        font-size: 1.25rem;
+        font-size: 1.15rem;
         font-weight: 700;
         letter-spacing: 0.26em;
         color: #E4C27A;
-        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+        text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
       }
     </style>
   </head>
@@ -152,6 +166,7 @@
           <span class="bs-dot-top"></span>
           <span class="bs-dot-bottom"></span>
         </div>
+        <div class="bs-spacer"></div>
         <div class="bs-stack">
           <h1 class="bs-title">مِحراب الأذكار</h1>
           <div class="bs-divider">
@@ -162,10 +177,13 @@
           <div class="bs-icon-box">
             <img src="/pwa-maskable-512x512.png" alt="" loading="eager" decoding="sync" />
           </div>
-          <div class="bs-credit">
-            <span class="bs-made">من صنع</span>
-            <span dir="ltr" class="bs-fox">RED FOX</span>
+        </div>
+        <div class="bs-footer">
+          <div class="bs-fox-row">
+            <img src="/red-fox-emblem.png" alt="" class="bs-fox-img" loading="eager" decoding="sync" />
           </div>
+          <span class="bs-made">من صنع</span>
+          <span dir="ltr" class="bs-fox">RED FOX</span>
         </div>
       </div>
     </div>

@@ -7,12 +7,13 @@ import {
   Moon,
   RotateCcw,
   Search,
+  Smartphone,
   Sun,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import { AppTab, CategoryId, DhikrItem, FontScale } from './types/adhkar';
+import { AppTab, CategoryId, DhikrItem, FontScale, ThemeMode } from './types/adhkar';
 import { CATEGORIES } from './data/adhkarData';
 import { useAdhkarStore } from './hooks/useAdhkarStore';
 import { formatArabicNumber } from './utils/date';
@@ -31,9 +32,16 @@ const FONT_OPTIONS: { id: FontScale; label: string }[] = [
   { id: 'lg', label: 'كبير' },
 ];
 
+const THEME_OPTIONS: { id: ThemeMode; label: string }[] = [
+  { id: 'system', label: 'تلقائي' },
+  { id: 'light', label: 'فاتح' },
+  { id: 'dark', label: 'داكن' },
+];
+
 export default function App() {
   const {
     state,
+    resolvedTheme,
     allAdhkar,
     allTasbihPhrases,
     completedTodayCount,
@@ -51,7 +59,8 @@ export default function App() {
     setFontScale,
     toggleSound,
     toggleShowVirtue,
-    toggleTheme,
+    setThemeMode,
+    cycleThemeMode,
   } = useAdhkarStore();
 
   const [activeTab, setActiveTab] = useState<AppTab>('adhkar');
@@ -67,7 +76,7 @@ export default function App() {
   useEffect(() => {
     const bg = showSplash
       ? '#0B3A2E'
-      : state.theme === 'dark'
+      : resolvedTheme === 'dark'
         ? '#0C1210'
         : '#F6F7F5';
     document.documentElement.style.backgroundColor = bg;
@@ -76,7 +85,7 @@ export default function App() {
     if (metaTheme) {
       metaTheme.setAttribute('content', bg);
     }
-  }, [showSplash, state.theme]);
+  }, [showSplash, resolvedTheme]);
 
   const adhkarSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -171,16 +180,16 @@ export default function App() {
       {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
       <NavigationChrome
         activeTab={activeTab}
-        theme={state.theme}
+        themeMode={state.theme}
         onSelectTab={(tab) => {
           setActiveTab(tab);
           setSearchQuery('');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onToggleTheme={toggleTheme}
+        onCycleTheme={cycleThemeMode}
       />
 
-      <main className="flex-1">
+      <main className={`flex-1 ${!showSplash ? 'app-reveal-in' : ''}`}>
         {/* ================= TAB: TASBIH ================= */}
         {activeTab === 'tasbih' ? (
           <TasbihView
@@ -303,6 +312,45 @@ export default function App() {
                       );
                     })}
                   </div>
+
+                  {/* Quick-Access Editorial Strip for After-Prayer Adhkar & Duas */}
+                  {(() => {
+                    const afterPrayerMeta = CATEGORIES.find((c) => c.id === 'after_prayer');
+                    const stats = categoryProgress.after_prayer ?? { done: 0, total: 0 };
+                    const isSelected = activeCategory === 'after_prayer' && !searchQuery;
+                    if (!afterPrayerMeta) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleStartRecommended('after_prayer')}
+                        className={`mt-5 w-full text-right rounded-2xl p-5 sm:p-6 bg-white dark:bg-[#131C19] border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer ${
+                          isSelected
+                            ? 'border-[#0F5C4A] dark:border-[#2CA587]'
+                            : 'border-[#E5E8E3] dark:border-[#22302B] hover:border-[#B9C5BC] dark:hover:border-[#344A42]'
+                        }`}
+                      >
+                        <div>
+                          <p className="text-xs text-[#5B6B64] dark:text-[#8EA199]">
+                            {afterPrayerMeta.timeHint}
+                          </p>
+                          <h3 className="mt-1 font-dhikr text-2xl font-bold text-[#141F1B] dark:text-[#EDF2EF]">
+                            {afterPrayerMeta.name}
+                          </h3>
+                          <p className="mt-1 text-sm text-[#4F6058] dark:text-[#96AAA2]">
+                            {afterPrayerMeta.description}
+                          </p>
+                        </div>
+                        <div className="flex items-center sm:flex-col sm:items-end justify-between gap-2 shrink-0">
+                          <span className="text-xs font-medium text-[#5B6B64] dark:text-[#8EA199] tabular-nums whitespace-nowrap">
+                            {formatArabicNumber(stats.done)} من {formatArabicNumber(stats.total)} مكتمل
+                          </span>
+                          <span className="text-sm font-semibold text-[#0F5C4A] dark:text-[#4BC5A6] whitespace-nowrap">
+                            افتح الأذكار والأدعية
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })()}
                 </section>
               </>
             )}
@@ -441,24 +489,38 @@ export default function App() {
                     <span>الصوت</span>
                   </button>
 
-                  {/* Light / Dark Theme Toggle */}
-                  <button
-                    type="button"
-                    onClick={toggleTheme}
-                    aria-label={
-                      state.theme === 'dark'
-                        ? 'التبديل إلى الوضع النهاري'
-                        : 'التبديل إلى الوضع الليلي'
-                    }
-                    className="min-h-[40px] px-3 rounded-xl border border-[#E5E8E3] dark:border-[#24342E] text-xs font-medium text-[#52625B] dark:text-[#94A8A0] hover:text-[#141F1B] dark:hover:text-[#EDF2EF] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  {/* Theme Mode 3-Way Control: Auto (Phone) / Light / Dark */}
+                  <div
+                    role="group"
+                    aria-label="مظهر التطبيق"
+                    className="inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#F2F4F1] dark:bg-[#182420]"
                   >
-                    {state.theme === 'dark' ? (
-                      <Sun className="w-3.5 h-3.5 text-[#D4AF66]" aria-hidden="true" />
-                    ) : (
-                      <Moon className="w-3.5 h-3.5 text-[#0F5C4A]" aria-hidden="true" />
-                    )}
-                    <span>{state.theme === 'dark' ? 'نهاري' : 'ليلي'}</span>
-                  </button>
+                    {THEME_OPTIONS.map((opt) => {
+                      const active = state.theme === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setThemeMode(opt.id)}
+                          aria-pressed={active}
+                          className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'bg-white dark:bg-[#23342E] text-[#0F5C4A] dark:text-[#4BC5A6] shadow-xs'
+                              : 'text-[#52625B] dark:text-[#8EA199] hover:text-[#141F1B] dark:hover:text-[#EDF2EF]'
+                          }`}
+                        >
+                          {opt.id === 'system' ? (
+                            <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : opt.id === 'light' ? (
+                            <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
@@ -602,9 +664,22 @@ export default function App() {
       {/* Quiet Editorial Footer */}
       <footer className="mt-12 border-t border-[#E5E8E3] dark:border-[#22302B] bg-white/60 dark:bg-[#101815]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#5B6B64] dark:text-[#8EA199]">
-          <p className="font-dhikr text-base font-bold text-[#141F1B] dark:text-[#EDF2EF]">
-            مِحراب الأذكار
-          </p>
+          <div className="flex items-center gap-2.5">
+            <p className="font-dhikr text-base font-bold text-[#141F1B] dark:text-[#EDF2EF]">
+              مِحراب الأذكار
+            </p>
+            <span aria-hidden="true" className="text-[#C8CFC8] dark:text-[#2D4039]">·</span>
+            <div className="inline-flex items-center gap-1.5">
+              <img
+                src="/red-fox-emblem.png"
+                alt="RED FOX"
+                className="w-5 h-5 object-contain opacity-90"
+              />
+              <span dir="ltr" className="font-semibold tracking-[0.14em] text-[#9A742E] dark:text-[#DFBA6F]">
+                RED FOX
+              </span>
+            </div>
+          </div>
           <p className="text-center">
             الأذكار مقتبسة من القرآن الكريم والصحيح من السنة النبوية · تُحفظ متابعتك اليومية تلقائياً على جهازك.
           </p>

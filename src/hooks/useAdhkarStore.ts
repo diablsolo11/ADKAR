@@ -5,6 +5,7 @@ import {
   FontScale,
   PersistedState,
   TasbihPhrase,
+  ThemeMode,
 } from '../types/adhkar';
 import { DEFAULT_TASBIH_PHRASES, INITIAL_ADHKAR } from '../data/adhkarData';
 import { getTodayDateKey, getYesterdayDateKey } from '../utils/date';
@@ -29,7 +30,7 @@ function createDefaultState(): PersistedState {
     soundEnabled: true,
     showVirtue: true,
     fontScale: 'md',
-    theme: 'light',
+    theme: 'system',
   };
 }
 
@@ -65,6 +66,28 @@ function loadInitialState(): PersistedState {
 
 export function useAdhkarStore() {
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (event: MediaQueryListEvent) => {
+      setSystemPrefersDark(event.matches);
+    };
+    setSystemPrefersDark(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const resolvedTheme: 'light' | 'dark' =
+    state.theme === 'system'
+      ? systemPrefersDark
+        ? 'dark'
+        : 'light'
+      : state.theme;
 
   useEffect(() => {
     try {
@@ -76,12 +99,12 @@ export function useAdhkarStore() {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (state.theme === 'dark') {
+    if (resolvedTheme === 'dark') {
       root.classList.add('dark');
     } else {
       root.classList.remove('dark');
     }
-  }, [state.theme]);
+  }, [resolvedTheme]);
 
   const allAdhkar = useMemo<DhikrItem[]>(
     () => [...state.customAdhkar, ...INITIAL_ADHKAR],
@@ -320,11 +343,20 @@ export function useAdhkarStore() {
     setState((prev) => ({ ...prev, showVirtue: !prev.showVirtue }));
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      theme: prev.theme === 'dark' ? 'light' : 'dark',
-    }));
+  const setThemeMode = useCallback((theme: ThemeMode) => {
+    setState((prev) => ({ ...prev, theme }));
+  }, []);
+
+  const cycleThemeMode = useCallback(() => {
+    setState((prev) => {
+      const next: ThemeMode =
+        prev.theme === 'system'
+          ? 'light'
+          : prev.theme === 'light'
+            ? 'dark'
+            : 'system';
+      return { ...prev, theme: next };
+    });
   }, []);
 
   const completedTodayCount = useMemo(() => {
@@ -336,6 +368,7 @@ export function useAdhkarStore() {
 
   return {
     state,
+    resolvedTheme,
     allAdhkar,
     allTasbihPhrases,
     completedTodayCount,
@@ -354,6 +387,7 @@ export function useAdhkarStore() {
     setFontScale,
     toggleSound,
     toggleShowVirtue,
-    toggleTheme,
+    setThemeMode,
+    cycleThemeMode,
   };
 }

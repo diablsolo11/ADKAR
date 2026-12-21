@@ -109,6 +109,23 @@
   }
 }
 
+@keyframes splash-mote-drift {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.7);
+  }
+  25% {
+    opacity: 0.65;
+  }
+  75% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-90px) scale(1.1);
+  }
+}
+
 @keyframes splash-screen-exit {
   0% {
     opacity: 1;
@@ -116,7 +133,7 @@
   }
   100% {
     opacity: 0;
-    transform: scale(1.05);
+    transform: scale(1.045);
   }
 }
 
@@ -127,7 +144,29 @@
   }
   100% {
     opacity: 0;
-    transform: translateY(-16px) scale(0.96);
+    transform: translateY(-18px) scale(0.965);
+  }
+}
+
+@keyframes splash-footer-exit {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes app-reveal-in {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -136,7 +175,7 @@
 }
 
 .splash-sheen {
-  animation: splash-sheen-sweep 1150ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+  animation: splash-sheen-sweep 1200ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
 }
 
 .splash-gold-text {
@@ -152,23 +191,35 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: splash-gold-shimmer 1650ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+  animation: splash-gold-shimmer 1750ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
 }
 
 .splash-geometry-in {
-  animation: splash-geometry-drift 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: splash-geometry-drift 1200ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .splash-halo {
-  animation: splash-halo-breathe 2.4s ease-in-out infinite;
+  animation: splash-halo-breathe 2.6s ease-in-out infinite;
+}
+
+.splash-mote {
+  animation: splash-mote-drift 4.8s ease-in-out infinite both;
 }
 
 .splash-exit {
-  animation: splash-screen-exit 580ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splash-screen-exit 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .splash-content-out {
-  animation: splash-content-exit 480ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: splash-content-exit 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.splash-footer-out {
+  animation: splash-footer-exit 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.app-reveal-in {
+  animation: app-reveal-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -181,8 +232,11 @@
   .splash-gold-text,
   .splash-geometry-in,
   .splash-halo,
+  .splash-mote,
   .splash-exit,
-  .splash-content-out {
+  .splash-content-out,
+  .splash-footer-out,
+  .app-reveal-in {
     animation: none;
   }
   .splash-gold-text {
