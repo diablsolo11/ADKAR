@@ -1,9 +1,9 @@
 import { ReminderSettings, ReminderSlotId } from '../types/adhkar';
 
 export const DEFAULT_REMINDERS: ReminderSettings = {
-  morning: { enabled: false, time: '06:30' },
-  evening: { enabled: false, time: '16:30' },
-  sleep: { enabled: false, time: '21:00' },
+  morning: { enabled: true, time: '06:30' },
+  evening: { enabled: true, time: '16:30' },
+  sleep: { enabled: true, time: '21:00' },
 };
 
 export const REMINDER_META: Record<
@@ -172,6 +172,11 @@ export async function syncScheduledReminders(
   if (!native) return false;
 
   try {
+    const checked = await native.checkPermissions?.();
+    if (checked?.display && checked.display !== 'granted') {
+      return false;
+    }
+
     await ensureAndroidChannel(native);
     await native.cancel?.({
       notifications: ALL_IDS.map((id) => ({ id })),

@@ -35,7 +35,16 @@ import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { SplashScreen } from './components/SplashScreen';
 import { RemindersModal } from './components/RemindersModal';
-import { listenToNotificationOpens } from './utils/notifications';
+import { RemindersNoticeModal } from './components/RemindersNoticeModal';
+import {
+  ensureNotificationPermission,
+  isNativeNotificationPlatform,
+  listenToNotificationOpens,
+  syncScheduledReminders,
+} from './utils/notifications';
+
+const PERM_ASKED_KEY = 'mihrab_notif_perm_asked_v1';
+const NOTICE_PENDING_KEY = 'mihrab_notif_notice_pending_v1';
 
 const FONT_OPTIONS: { id: FontScale; label: string }[] = [
   { id: 'sm', label: 'صغير' },
@@ -93,6 +102,7 @@ export default function App() {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [showSplash, setShowSplash] = useState(true);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [showRemindersNotice, setShowRemindersNotice] = useState(false);
 
   const hasActiveReminders =
     state.reminders.morning.enabled ||
@@ -124,6 +134,58 @@ export default function App() {
       }, 120);
     });
   }, []);
+
+  useEffect(() => {
+    if (showSplash || !isNativeNotificationPlatform()) {
+      return;
+    }
+    try {
+      // If the user previously granted permission and closed the app before tapping فهمت, show the notice again.
+      if (window.localStorage.getItem(NOTICE_PENDING_KEY) === '1') {
+        setShowRemindersNotice(true);
+        return;
+      }
+      if (!hasActiveReminders) {
+        return;
+      }
+      if (window.localStorage.getItem(PERM_ASKED_KEY) === '1') {
+        return;
+      }
+      window.localStorage.setItem(PERM_ASKED_KEY, '1');
+    } catch {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      ensureNotificationPermission()
+        .then((perm) => {
+          if (perm === 'granted') {
+            try {
+              window.localStorage.setItem(NOTICE_PENDING_KEY, '1');
+            } catch {
+              // Ignore storage errors
+            }
+            setShowRemindersNotice(true);
+            return syncScheduledReminders(state.reminders);
+          }
+          return false;
+        })
+        .catch(() => {});
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+    // Intentionally run once after splash closes on first launch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSplash]);
+
+  const acknowledgeRemindersNotice = () => {
+    try {
+      window.localStorage.removeItem(NOTICE_PENDING_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    setShowRemindersNotice(false);
+  };
 
   const adhkarSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -803,6 +865,19 @@ export default function App() {
           onClose={() => setIsRemindersOpen(false)}
           onUpdateSlot={updateReminderSlot}
           onEnableSuggested={enableSuggestedReminders}
+        />
+      )}
+
+      {/* Persistent One-Time Notice After Granting Notification Permission */}
+      {showRemindersNotice && (
+        <RemindersNoticeModal
+          reminders={state.reminders}
+          numeralSystem={state.numeralSystem}
+          onAcknowledge={acknowledgeRemindersNotice}
+          onCustomize={() => {
+            acknowledgeRemindersNotice();
+            setIsRemindersOpen(true);
+          }}
         />
       )}
     </div>

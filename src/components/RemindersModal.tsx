@@ -10,7 +10,6 @@ import {
   REMINDER_META,
   ensureNotificationPermission,
   isNativeNotificationPlatform,
-  sendTestReminderNotification,
 } from '../utils/notifications';
 import { formatTextDigits } from '../utils/date';
 
@@ -105,34 +104,6 @@ export function RemindersModal({
         ? 'تم تفعيل جميع التذكيرات اليومية بالأوقات المقترحة.'
         : 'تم حفظ الأوقات المقترحة. ستصلك الإشعارات يومياً تلقائياً في نسخة الهاتف (APK).',
     });
-  };
-
-  const handleTest = async () => {
-    setBusy(true);
-    const result = await sendTestReminderNotification();
-    setBusy(false);
-
-    if (result === 'sent_native') {
-      setFeedback({
-        kind: 'success',
-        message: 'سيصلك إشعار تجريبي خلال ثانيتين.',
-      });
-    } else if (result === 'sent_web') {
-      setFeedback({
-        kind: 'success',
-        message: 'تم إرسال إشعار تجريبي بنجاح.',
-      });
-    } else if (result === 'denied') {
-      setFeedback({
-        kind: 'warn',
-        message: 'إذن الإشعارات غير مفعّل — فعّله من إعدادات الهاتف أو المتصفح.',
-      });
-    } else {
-      setFeedback({
-        kind: 'warn',
-        message: 'هذا المتصفح لا يدعم الإشعارات مباشرة — استخدم نسخة الهاتف (APK) للتذكيرات اليومية.',
-      });
-    }
   };
 
   return (
@@ -290,23 +261,14 @@ export function RemindersModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 sm:px-6 py-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] bg-white dark:bg-[#131C19] border-t border-[#E5E8E3] dark:border-[#22302B] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div className="px-5 sm:px-6 py-4 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] bg-white dark:bg-[#131C19] border-t border-[#E5E8E3] dark:border-[#22302B]">
           <button
             type="button"
             disabled={busy}
             onClick={handleEnableAllSuggested}
-            className="flex-1 min-h-[46px] px-5 rounded-xl bg-[#0F5C4A] dark:bg-[#2CA587] text-white dark:text-[#081511] text-sm font-semibold hover:bg-[#0C4C3D] dark:hover:bg-[#35B998] transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full min-h-[46px] px-5 rounded-xl bg-[#0F5C4A] dark:bg-[#2CA587] text-white dark:text-[#081511] text-sm font-semibold hover:bg-[#0C4C3D] dark:hover:bg-[#35B998] transition-colors cursor-pointer disabled:opacity-60"
           >
             تفعيل الأوقات المقترحة
-          </button>
-
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleTest}
-            className="min-h-[46px] px-4 rounded-xl border border-[#DCE1DA] dark:border-[#273832] text-sm font-medium text-[#141F1B] dark:text-[#EDF2EF] hover:bg-[#F2F4F1] dark:hover:bg-[#1B2723] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-          >
-            تجربة إشعار
           </button>
         </div>
       </div>
