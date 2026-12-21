@@ -23,14 +23,24 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
   const exitStartedRef = useRef(false);
   const finishTimerRef = useRef<number | null>(null);
 
+  const prefersReducedMotion = () => {
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      );
+    } catch {
+      return false;
+    }
+  };
+
   const triggerExit = () => {
     if (exitStartedRef.current) return;
     exitStartedRef.current = true;
     setIsExiting(true);
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prefersReduced = prefersReducedMotion();
 
     finishTimerRef.current = window.setTimeout(
       onFinish,
@@ -39,9 +49,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
   };
 
   useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const prefersReduced = prefersReducedMotion();
 
     const holdTimer = window.setTimeout(
       triggerExit,

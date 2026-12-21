@@ -89,9 +89,13 @@ interface WindowWithCapNotifications extends Window {
 
 function getNativePlugin(): CapacitorLocalNotifications | null {
   if (typeof window === 'undefined') return null;
-  const cap = (window as WindowWithCapNotifications).Capacitor;
-  if (cap?.isNativePlatform?.() && cap.Plugins?.LocalNotifications) {
-    return cap.Plugins.LocalNotifications;
+  try {
+    const cap = (window as WindowWithCapNotifications).Capacitor;
+    if (cap?.isNativePlatform?.() && cap.Plugins?.LocalNotifications) {
+      return cap.Plugins.LocalNotifications;
+    }
+  } catch {
+    return null;
   }
   return null;
 }
@@ -252,21 +256,40 @@ export function listenToNotificationOpens(
   let cleanup: (() => void) | null = null;
   let cancelled = false;
 
-  native
-    .addListener('localNotificationActionPerformed', (event) => {
-      const cat = event.notification?.extra?.category;
-      if (cat === 'morning' || cat === 'evening' || cat === 'sleep') {
-        onOpenCategory(cat);
+  try {
+    const maybePromise = native.addListener(
+      'localNotificationActionPerformed',
+      (event) => {
+        try {
+          const cat = event?.notification?.extra?.category;
+          if (cat === 'morning' || cat === 'evening' || cat === 'sleep') {
+            onOpenCategory(cat);
+          }
+        } catch {
+          // Ignore malformed notification payload
+        }
       }
-    })
-    .then((handle) => {
-      if (cancelled) {
-        handle.remove();
-      } else {
-        cleanup = () => handle.remove();
-      }
-    })
-    .catch(() => {});
+    );
+
+    Promise.resolve(maybePromise)
+      .then((handle) => {
+        if (!handle || typeof handle.remove !== 'function') return;
+        if (cancelled) {
+          handle.remove();
+        } else {
+          cleanup = () => {
+            try {
+              handle.remove();
+            } catch {
+              // Ignore cleanup errors
+            }
+          };
+        }
+      })
+      .catch(() => {});
+  } catch {
+    return () => {};
+  }
 
   return () => {
     cancelled = true;

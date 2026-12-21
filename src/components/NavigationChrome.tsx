@@ -49,7 +49,7 @@ export function NavigationChrome({
   onCycleTheme,
   onOpenReminders,
 }: NavigationChromeProps) {
-  const themeInfo = THEME_META[themeMode];
+  const themeInfo = THEME_META[themeMode] ?? THEME_META.system;
 
   return (
     <>

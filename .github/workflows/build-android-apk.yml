@@ -184,26 +184,25 @@ jobs:
                       set_item(st, "android:windowBackground", "#0B3A2E")
                       set_item(st, "android:statusBarColor", "#0B3A2E")
                       set_item(st, "android:navigationBarColor", "#0B3A2E")
+                      set_item(st, "postSplashScreenTheme", "@style/AppTheme.NoActionBar")
                       set_item(st, "windowSplashScreenBackground", "#0B3A2E")
                       set_item(st, "windowSplashScreenAnimatedIcon", "@drawable/splash_logo")
               ET.indent(tree, space="    ")
               tree.write(styles_path, encoding="utf-8", xml_declaration=True)
 
-          # Explicit Android 12+ (API 31+) values-v31/styles.xml to eliminate white system splash completely
+          # Explicit Android 12+ (API 31+) values-v31/styles.xml to eliminate white system splash cleanly
           v31_dir = os.path.join(res_dir, "values-v31")
           os.makedirs(v31_dir, exist_ok=True)
           with open(os.path.join(v31_dir, "styles.xml"), "w", encoding="utf-8") as f:
               f.write('''<?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+              <style name="AppTheme.NoActionBarLaunch" parent="AppTheme.NoActionBar">
                   <item name="android:windowBackground">#0B3A2E</item>
                   <item name="android:statusBarColor">#0B3A2E</item>
                   <item name="android:navigationBarColor">#0B3A2E</item>
                   <item name="android:windowSplashScreenBackground">#0B3A2E</item>
                   <item name="android:windowSplashScreenIconBackgroundColor">#0B3A2E</item>
                   <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
-                  <item name="windowSplashScreenBackground">#0B3A2E</item>
-                  <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
               </style>
           </resources>
           ''')

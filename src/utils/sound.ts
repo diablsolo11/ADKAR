@@ -89,10 +89,10 @@ export function triggerHaptic(
   if (!enabled || typeof window === 'undefined') return;
 
   // Prefer native Capacitor Haptics plugin inside Android APK when available
-  const cap = (window as WindowWithCapacitor).Capacitor;
-  const nativeHaptics = cap?.Plugins?.Haptics;
-  if (cap?.isNativePlatform?.() && nativeHaptics) {
-    try {
+  try {
+    const cap = (window as WindowWithCapacitor).Capacitor;
+    const nativeHaptics = cap?.Plugins?.Haptics;
+    if (cap?.isNativePlatform?.() && nativeHaptics) {
       if (kind === 'complete') {
         if (nativeHaptics.notification) {
           nativeHaptics.notification({ type: 'SUCCESS' }).catch(() => {});
@@ -109,9 +109,9 @@ export function triggerHaptic(
         nativeHaptics.impact({ style: 'MEDIUM' }).catch(() => {});
         return;
       }
-    } catch {
-      // Fall through to Web Vibration API
     }
+  } catch {
+    // Fall through to Web Vibration API
   }
 
   // Standard Web Vibration API (PWA / Chrome / WebView with VIBRATE permission)

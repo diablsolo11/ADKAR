@@ -45,43 +45,128 @@ function createDefaultState(): PersistedState {
   };
 }
 
+function sanitizeReminderSlot(
+  raw: unknown,
+  fallback: ReminderSlot
+): ReminderSlot {
+  if (!raw || typeof raw !== 'object') return { ...fallback };
+  const candidate = raw as Partial<ReminderSlot>;
+  const time =
+    typeof candidate.time === 'string' && /^\d{2}:\d{2}$/.test(candidate.time)
+      ? candidate.time
+      : fallback.time;
+  return {
+    enabled: Boolean(candidate.enabled),
+    time,
+  };
+}
+
 function loadInitialState(): PersistedState {
   const fallback = createDefaultState();
   if (typeof window === 'undefined') return fallback;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const parsed = JSON.parse(raw) as Partial<PersistedState> | null;
+    if (!parsed || typeof parsed !== 'object') return fallback;
     const today = getTodayDateKey();
     const isNewDay = parsed.dateKey !== today;
 
     // Preserve streak if active today or yesterday, reset only if older than yesterday
-    let streakDays = parsed.streakDays ?? 0;
-    const lastActive = parsed.lastActiveDateKey ?? null;
+    let streakDays =
+      typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays)
+        ? Math.max(0, parsed.streakDays)
+        : 0;
+    const lastActive =
+      typeof parsed.lastActiveDateKey === 'string'
+        ? parsed.lastActiveDateKey
+        : null;
     if (lastActive && lastActive !== today && lastActive !== getYesterdayDateKey()) {
       streakDays = 0;
     }
+
+    const theme: ThemeMode =
+      parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'system'
+        ? parsed.theme
+        : fallback.theme;
+    const fontScale: FontScale =
+      parsed.fontScale === 'sm' || parsed.fontScale === 'md' || parsed.fontScale === 'lg'
+        ? parsed.fontScale
+        : fallback.fontScale;
+    const numeralSystem: NumeralSystem =
+      parsed.numeralSystem === 'western' || parsed.numeralSystem === 'eastern'
+        ? parsed.numeralSystem
+        : fallback.numeralSystem;
 
     return {
       ...fallback,
       ...parsed,
       dateKey: today,
-      dailyCounts: isNewDay ? {} : parsed.dailyCounts ?? {},
+      dailyCounts:
+        !isNewDay &&
+        parsed.dailyCounts &&
+        typeof parsed.dailyCounts === 'object' &&
+        !Array.isArray(parsed.dailyCounts)
+          ? parsed.dailyCounts
+          : {},
+      favorites: Array.isArray(parsed.favorites)
+        ? parsed.favorites.filter((id): id is string => typeof id === 'string')
+        : fallback.favorites,
+      customAdhkar: Array.isArray(parsed.customAdhkar)
+        ? parsed.customAdhkar
+        : [],
+      customTasbihPhrases: Array.isArray(parsed.customTasbihPhrases)
+        ? parsed.customTasbihPhrases
+        : [],
+      tasbihTotalLifetime:
+        typeof parsed.tasbihTotalLifetime === 'number' &&
+        Number.isFinite(parsed.tasbihTotalLifetime)
+          ? Math.max(0, parsed.tasbihTotalLifetime)
+          : 0,
+      tasbihSessionCount:
+        typeof parsed.tasbihSessionCount === 'number' &&
+        Number.isFinite(parsed.tasbihSessionCount)
+          ? Math.max(0, parsed.tasbihSessionCount)
+          : 0,
+      activeTasbihId:
+        typeof parsed.activeTasbihId === 'string' && parsed.activeTasbihId
+          ? parsed.activeTasbihId
+          : fallback.activeTasbihId,
+      tasbihTarget:
+        typeof parsed.tasbihTarget === 'number' &&
+        Number.isFinite(parsed.tasbihTarget)
+          ? Math.max(0, parsed.tasbihTarget)
+          : fallback.tasbihTarget,
       streakDays,
       lastActiveDateKey: lastActive,
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean'
+          ? parsed.soundEnabled
+          : fallback.soundEnabled,
+      vibrationEnabled:
+        typeof parsed.vibrationEnabled === 'boolean'
+          ? parsed.vibrationEnabled
+          : fallback.vibrationEnabled,
+      showVirtue:
+        typeof parsed.showVirtue === 'boolean'
+          ? parsed.showVirtue
+          : fallback.showVirtue,
+      fontScale,
+      theme,
+      numeralSystem,
       reminders: {
-        morning: {
-          ...DEFAULT_REMINDERS.morning,
-          ...(parsed.reminders?.morning ?? {}),
-        },
-        evening: {
-          ...DEFAULT_REMINDERS.evening,
-          ...(parsed.reminders?.evening ?? {}),
-        },
-        sleep: {
-          ...DEFAULT_REMINDERS.sleep,
-          ...(parsed.reminders?.sleep ?? {}),
-        },
+        morning: sanitizeReminderSlot(
+          parsed.reminders?.morning,
+          DEFAULT_REMINDERS.morning
+        ),
+        evening: sanitizeReminderSlot(
+          parsed.reminders?.evening,
+          DEFAULT_REMINDERS.evening
+        ),
+        sleep: sanitizeReminderSlot(
+          parsed.reminders?.sleep,
+          DEFAULT_REMINDERS.sleep
+        ),
       },
     };
   } catch {
@@ -93,20 +178,39 @@ export function useAdhkarStore() {
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const stateRef = useRef<PersistedState>(state);
   stateRef.current = state;
+  const remindersTouchedRef = useRef(false);
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    try {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    } catch {
+      return false;
+    }
   });
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (event: MediaQueryListEvent) => {
-      setSystemPrefersDark(event.matches);
-    };
-    setSystemPrefersDark(mq.matches);
-    mq.addEventListener('change', handleChange);
-    return () => mq.removeEventListener('change', handleChange);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    try {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleChange = (event: MediaQueryListEvent) => {
+        setSystemPrefersDark(event.matches);
+      };
+      setSystemPrefersDark(mq.matches);
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', handleChange);
+        return () => mq.removeEventListener('change', handleChange);
+      }
+      if (typeof mq.addListener === 'function') {
+        mq.addListener(handleChange);
+        return () => mq.removeListener(handleChange);
+      }
+    } catch {
+      // Ignore matchMedia errors on older WebViews
+    }
   }, []);
 
   const resolvedTheme: 'light' | 'dark' =
@@ -134,6 +238,14 @@ export function useAdhkarStore() {
   }, [resolvedTheme]);
 
   useEffect(() => {
+    const anyEnabled =
+      state.reminders.morning.enabled ||
+      state.reminders.evening.enabled ||
+      state.reminders.sleep.enabled;
+    if (!anyEnabled && !remindersTouchedRef.current) {
+      return;
+    }
+    remindersTouchedRef.current = true;
     syncScheduledReminders(state.reminders).catch(() => {});
   }, [state.reminders]);
 
