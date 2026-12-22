@@ -289,27 +289,37 @@ jobs:
           KS_PATH="$RUNNER_TEMP/release.keystore"
           USE_EXISTING="false"
 
-          ALIAS="${KEY_ALIAS:-mihrab}"
+          ALIAS="${KEY_ALIAS:-redfox}"
           KS_PASS="${KEYSTORE_PASSWORD:-}"
           K_PASS="${KEY_PASSWORD:-$KS_PASS}"
+          BACKUP_NEEDED="false"
 
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KS_PASS" ]; then
             if printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KS_PATH" 2>/dev/null; then
               if keytool -list -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "$ALIAS" > /dev/null 2>&1; then
                 USE_EXISTING="true"
-                echo "Using provided GitHub Secret keystore."
+                echo "Using provided GitHub Secret keystore (alias: $ALIAS)."
+              elif [ "$ALIAS" = "redfox" ] && keytool -list -keystore "$KS_PATH" -storepass "$KS_PASS" -alias "mihrab" > /dev/null 2>&1; then
+                keytool -changealias \
+                  -keystore "$KS_PATH" \
+                  -storepass "$KS_PASS" \
+                  -alias "mihrab" \
+                  -destalias "redfox"
+                USE_EXISTING="true"
+                BACKUP_NEEDED="true"
+                echo "Renamed alias mihrab -> redfox in existing keystore (same signing key preserved)."
               else
-                echo "::warning::Provided KEYSTORE_BASE64 did not match password/alias; generating a new keystore automatically."
+                echo "::warning::Provided KEYSTORE_BASE64 did not match password/alias; generating a new redfox keystore automatically."
                 rm -f "$KS_PATH"
               fi
             else
-              echo "::warning::Provided KEYSTORE_BASE64 was not valid Base64; generating a new keystore automatically."
+              echo "::warning::Provided KEYSTORE_BASE64 was not valid Base64; generating a new redfox keystore automatically."
               rm -f "$KS_PATH"
             fi
           fi
 
           if [ "$USE_EXISTING" = "false" ]; then
-            ALIAS="mihrab"
+            ALIAS="redfox"
             GEN_PASS="$(openssl rand -hex 16)"
             KS_PASS="$GEN_PASS"
             K_PASS="$GEN_PASS"
@@ -323,8 +333,12 @@ jobs:
               -validity 10000 \
               -storepass "$KS_PASS" \
               -keypass "$K_PASS" \
-              -dname "CN=Mihrab Al-Adhkar, OU=Mobile, O=Mihrab, L=Algiers, S=Algiers, C=DZ"
+              -dname "CN=RED FOX, OU=Mobile, O=RED FOX, L=Algiers, S=Algiers, C=DZ"
 
+            BACKUP_NEEDED="true"
+          fi
+
+          if [ "$BACKUP_NEEDED" = "true" ]; then
             mkdir -p "$RUNNER_TEMP/ks-backup"
             cp "$KS_PATH" "$RUNNER_TEMP/ks-backup/release.keystore"
             {
