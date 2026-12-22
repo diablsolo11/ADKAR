@@ -162,6 +162,69 @@ jobs:
           logo_canvas.alpha_composite(emb_12, (72, 72))
           logo_canvas.save(os.path.join(drawable_dir, "splash_logo.png"))
 
+          # Pure white-on-transparent monochrome Mihrab status bar notification icon (ic_stat_mihrab)
+          # Drawn at 512x512 then downsampled with LANCZOS for crisp anti-aliased edges on One UI / Pixel / Xiaomi
+          def make_stat_icon_master():
+              S = 512
+              img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              dr = ImageDraw.Draw(img)
+              W = (255, 255, 255, 255)
+              T = (0, 0, 0, 0)
+
+              # Outer pointed mihrab arch outline matching public/icon.svg silhouette
+              pts = [(118, 434), (118, 254)]
+              for i in range(1, 25):
+                  t = i / 24.0
+                  # Quadratic curve left side up to apex (256, 70)
+                  x = (1 - t) ** 2 * 118 + 2 * (1 - t) * t * 124 + t ** 2 * 256
+                  y = (1 - t) ** 2 * 254 + 2 * (1 - t) * t * 132 + t ** 2 * 70
+                  pts.append((x, y))
+              for i in range(1, 25):
+                  t = i / 24.0
+                  # Quadratic curve apex down to right side
+                  x = (1 - t) ** 2 * 256 + 2 * (1 - t) * t * 388 + t ** 2 * 394
+                  y = (1 - t) ** 2 * 70 + 2 * (1 - t) * t * 132 + t ** 2 * 254
+                  pts.append((x, y))
+              pts.append((394, 434))
+              dr.line(pts, fill=W, width=38, joint="curve")
+
+              # Threshold base line
+              dr.line([(86, 434), (426, 434)], fill=W, width=38)
+              dr.ellipse((67, 415, 105, 453), fill=W)
+              dr.ellipse((407, 415, 445, 453), fill=W)
+
+              # Centered crescent (white outer circle carved by inner transparent circle)
+              dr.ellipse((182, 224, 316, 358), fill=W)
+              dr.ellipse((212, 210, 336, 334), fill=T)
+
+              # Four-point / eight-point star beside crescent
+              cx, cy = 294, 248
+              dr.rectangle((cx - 17, cy - 17, cx + 17, cy + 17), fill=W)
+              rot = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+              ImageDraw.Draw(rot).rectangle((cx - 17, cy - 17, cx + 17, cy + 17), fill=W)
+              rot = rot.rotate(45, center=(cx, cy), resample=Image.Resampling.BICUBIC)
+              img.alpha_composite(rot)
+              return img
+
+          stat_master = make_stat_icon_master()
+          stat_densities = {
+              "drawable": 96,
+              "drawable-mdpi": 24,
+              "drawable-hdpi": 36,
+              "drawable-xhdpi": 48,
+              "drawable-xxhdpi": 72,
+              "drawable-xxxhdpi": 96,
+          }
+          for folder, sz in stat_densities.items():
+              out_d = os.path.join(res_dir, folder)
+              os.makedirs(out_d, exist_ok=True)
+              icon_resized = stat_master.resize((sz, sz), Image.Resampling.LANCZOS)
+              # Enforce pure white RGB so Android always renders crisp monochrome tint
+              _, _, _, a = icon_resized.split()
+              white_img = Image.new("RGB", (sz, sz), (255, 255, 255))
+              white_img.putalpha(a)
+              white_img.save(os.path.join(out_d, "ic_stat_mihrab.png"), format="PNG")
+
           # Update Android values/styles.xml so launch and activity windows are deep emerald (never white!)
           styles_path = os.path.join(res_dir, "values", "styles.xml")
           if os.path.exists(styles_path):

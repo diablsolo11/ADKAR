@@ -61,6 +61,8 @@ interface CapacitorLocalNotifications {
       title: string;
       body: string;
       channelId?: string;
+      smallIcon?: string;
+      iconColor?: string;
       schedule?: {
         on?: { hour: number; minute: number };
         at?: Date;
@@ -193,6 +195,8 @@ export async function syncScheduledReminders(
           title: meta.title,
           body: meta.body,
           channelId: CHANNEL_ID,
+          smallIcon: 'ic_stat_mihrab',
+          iconColor: '#0F5C4A',
           schedule: {
             on: { hour, minute },
             repeats: true,
@@ -227,6 +231,8 @@ export async function sendTestReminderNotification(): Promise<
             title: 'مِحراب الأذكار · تجربة التذكير',
             body: 'الإشعارات تعمل بنجاح! سيصلك تذكيرك اليومي في الوقت المحدد.',
             channelId: CHANNEL_ID,
+            smallIcon: 'ic_stat_mihrab',
+            iconColor: '#0F5C4A',
             schedule: {
               at: new Date(Date.now() + 2000),
               allowWhileIdle: true,

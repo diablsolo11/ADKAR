@@ -19,6 +19,10 @@
       "splashFullScreen": true,
       "splashImmersive": false,
       "showSpinner": false
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_mihrab",
+      "iconColor": "#0F5C4A"
     }
   }
 }

@@ -76,8 +76,6 @@ export default function App() {
     resetTasbihSession,
     selectTasbihPhrase,
     setTasbihTarget,
-    addCustomTasbihPhrase,
-    deleteCustomTasbihPhrase,
     setFontScale,
     toggleSound,
     toggleVibration,
@@ -304,8 +302,6 @@ export default function App() {
             onResetSession={resetTasbihSession}
             onSelectPhrase={selectTasbihPhrase}
             onSetTarget={setTasbihTarget}
-            onAddPhrase={addCustomTasbihPhrase}
-            onDeletePhrase={deleteCustomTasbihPhrase}
             onToggleSound={toggleSound}
             onToggleVibration={toggleVibration}
           />

@@ -1,8 +1,6 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Plus,
   RotateCcw,
-  Trash2,
   Vibrate,
   VibrateOff,
   Volume2,
@@ -24,8 +22,6 @@ interface TasbihViewProps {
   onResetSession: () => void;
   onSelectPhrase: (id: string) => void;
   onSetTarget: (target: number) => void;
-  onAddPhrase: (arabic: string, defaultTarget: number) => void;
-  onDeletePhrase: (id: string) => void;
   onToggleSound: () => void;
   onToggleVibration: () => void;
 }
@@ -50,15 +46,10 @@ export function TasbihView({
   onResetSession,
   onSelectPhrase,
   onSetTarget,
-  onAddPhrase,
-  onDeletePhrase,
   onToggleSound,
   onToggleVibration,
 }: TasbihViewProps) {
   const [pulseKey, setPulseKey] = useState(0);
-  const [newPhraseText, setNewPhraseText] = useState('');
-  const [newPhraseTarget, setNewPhraseTarget] = useState(33);
-  const [showAddForm, setShowAddForm] = useState(false);
 
   const activePhrase =
     phrases.find((p) => p.id === activePhraseId) ?? phrases[0];
@@ -95,15 +86,6 @@ export function TasbihView({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onIncrement]);
 
-  const handleCreatePhrase = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newPhraseText.trim()) return;
-    onAddPhrase(newPhraseText, newPhraseTarget);
-    setNewPhraseText('');
-    setNewPhraseTarget(33);
-    setShowAddForm(false);
-  };
-
   const radius = 112;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progress);
@@ -127,7 +109,7 @@ export function TasbihView({
           المسبحة الإلكترونية
         </h1>
         <p className="mt-2 text-sm sm:text-base text-[#52625B] dark:text-[#94A8A0]">
-          اختر الذكر والعدد المستهدف، ثم المس الدائرة المركزية أو اضغط مفتاح المسافة للتسبيح بسكينة.
+          اختر الصيغة والعدد المستهدف، ثم اضغط الدائرة المركزية أو مفتاح المسافة للتسبيح بسكينة.
         </p>
       </div>
 
@@ -247,7 +229,7 @@ export function TasbihView({
                     : 'عدّ مفتوح'}
                 </span>
                 <span className="mt-3 text-xs font-medium text-[#0F5C4A] dark:text-[#4BC5A6]">
-                  المس للتسبيح
+                  اضغط للتسبيح
                 </span>
               </div>
             </button>
@@ -327,89 +309,22 @@ export function TasbihView({
         <div className="lg:col-span-5 bg-white dark:bg-[#131C19] border border-[#E5E8E3] dark:border-[#22302B] rounded-3xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-4">
             <h3 className="text-base font-semibold text-[#141F1B] dark:text-[#EDF2EF]">
-              صيغ التسبيح
+              صيغ التسبيح المأثورة
             </h3>
-            <button
-              type="button"
-              onClick={() => setShowAddForm((prev) => !prev)}
-              className="min-h-[40px] px-3 rounded-lg text-xs font-semibold text-[#0F5C4A] dark:text-[#4BC5A6] hover:bg-[#0F5C4A]/8 dark:hover:bg-[#2CA587]/12 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>صيغة جديدة</span>
-            </button>
+            <span className="text-xs font-medium text-[#5B6B64] dark:text-[#8EA199] tabular-nums">
+              {formatArabicNumber(phrases.length, numeralSystem)} صيغة
+            </span>
           </div>
 
-          {showAddForm && (
-            <form
-              onSubmit={handleCreatePhrase}
-              className="mb-4 p-4 rounded-2xl bg-[#F6F7F5] dark:bg-[#182420] border border-[#E5E8E3] dark:border-[#24342E] space-y-3"
-            >
-              <div>
-                <label
-                  htmlFor="custom-tasbih-input"
-                  className="block text-xs font-medium text-[#52625B] dark:text-[#94A8A0] mb-1.5"
-                >
-                  نص التسبيح
-                </label>
-                <input
-                  id="custom-tasbih-input"
-                  type="text"
-                  required
-                  value={newPhraseText}
-                  onChange={(e) => setNewPhraseText(e.target.value)}
-                  placeholder="مثال: سُبْحَانَ اللَّهِ الْعَظِيمِ"
-                  className="w-full min-h-[42px] px-3.5 rounded-xl bg-white dark:bg-[#111A17] border border-[#DCE1DA] dark:border-[#273832] text-sm text-[#141F1B] dark:text-[#EDF2EF] placeholder:text-[#8A9992] focus:outline-none focus:border-[#0F5C4A] dark:focus:border-[#2CA587]"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor="custom-tasbih-target"
-                    className="text-xs text-[#52625B] dark:text-[#94A8A0] whitespace-nowrap"
-                  >
-                    الهدف:
-                  </label>
-                  <input
-                    id="custom-tasbih-target"
-                    type="number"
-                    min={0}
-                    max={1000}
-                    value={newPhraseTarget}
-                    onChange={(e) => setNewPhraseTarget(Number(e.target.value))}
-                    className="w-20 min-h-[38px] px-2.5 rounded-lg bg-white dark:bg-[#111A17] border border-[#DCE1DA] dark:border-[#273832] text-sm text-[#141F1B] dark:text-[#EDF2EF] tabular-nums"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAddForm(false)}
-                    className="min-h-[38px] px-3 rounded-lg text-xs text-[#52625B] dark:text-[#94A8A0] hover:text-[#141F1B] dark:hover:text-[#EDF2EF] cursor-pointer"
-                  >
-                    إلغاء
-                  </button>
-                  <button
-                    type="submit"
-                    className="min-h-[38px] px-4 rounded-lg bg-[#0F5C4A] dark:bg-[#2CA587] text-white dark:text-[#081511] text-xs font-semibold cursor-pointer"
-                  >
-                    حفظ
-                  </button>
-                </div>
-              </div>
-            </form>
-          )}
-
-          <div className="divide-y divide-[#ECEFE9] dark:divide-[#1E2B26]">
+          <div className="divide-y divide-[#ECEFE9] dark:divide-[#1E2B26] lg:max-h-[620px] lg:overflow-y-auto lg:pl-1">
             {phrases.map((phrase) => {
               const selected = phrase.id === activePhrase.id;
               return (
-                <div
-                  key={phrase.id}
-                  className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                >
+                <div key={phrase.id} className="py-2 first:pt-0 last:pb-0">
                   <button
                     type="button"
                     onClick={() => onSelectPhrase(phrase.id)}
-                    className={`flex-1 text-right px-3.5 py-3 rounded-xl transition-colors cursor-pointer ${
+                    className={`w-full text-right px-3.5 py-3 rounded-xl transition-colors cursor-pointer ${
                       selected
                         ? 'bg-[#EEF4F1] dark:bg-[#182922]'
                         : 'hover:bg-[#F6F7F5] dark:hover:bg-[#182420]'
@@ -431,17 +346,6 @@ export function TasbihView({
                         : 'مفتوح'}
                     </p>
                   </button>
-
-                  {phrase.isCustom && (
-                    <button
-                      type="button"
-                      onClick={() => onDeletePhrase(phrase.id)}
-                      aria-label={`حذف ${phrase.arabic}`}
-                      className="min-h-[40px] min-w-[40px] rounded-lg flex items-center justify-center text-[#8C3B3B] dark:text-[#E07A7A] hover:bg-[#8C3B3B]/10 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  )}
                 </div>
               );
             })}
