@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   RotateCcw,
   Vibrate,
@@ -50,6 +50,7 @@ export function TasbihView({
   onToggleVibration,
 }: TasbihViewProps) {
   const [pulseKey, setPulseKey] = useState(0);
+  const advanceTimerRef = useRef<number | null>(null);
 
   const activePhrase =
     phrases.find((p) => p.id === activePhraseId) ?? phrases[0];
@@ -67,9 +68,31 @@ export function TasbihView({
   const progress =
     target > 0 ? Math.min(1, currentCycleCount / target) : (sessionCount % 33) / 33;
 
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current !== null) {
+        window.clearTimeout(advanceTimerRef.current);
+      }
+    };
+  }, []);
+
   const triggerCount = () => {
     setPulseKey((k) => k + 1);
     onIncrement();
+
+    if (target > 0 && sessionCount + 1 === target) {
+      const idx = phrases.findIndex((p) => p.id === activePhrase.id);
+      const nextPhrase = idx >= 0 ? phrases[idx + 1] : undefined;
+      if (nextPhrase) {
+        if (advanceTimerRef.current !== null) {
+          window.clearTimeout(advanceTimerRef.current);
+        }
+        advanceTimerRef.current = window.setTimeout(() => {
+          advanceTimerRef.current = null;
+          onSelectPhrase(nextPhrase.id);
+        }, 420);
+      }
+    }
   };
 
   useEffect(() => {
@@ -78,13 +101,13 @@ export function TasbihView({
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.code === 'Space') {
         e.preventDefault();
-        setPulseKey((k) => k + 1);
-        onIncrement();
+        triggerCount();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onIncrement]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onIncrement, onSelectPhrase, phrases, activePhrase.id, sessionCount, target]);
 
   const radius = 112;
   const circumference = 2 * Math.PI * radius;
@@ -323,7 +346,13 @@ export function TasbihView({
                 <div key={phrase.id} className="py-2 first:pt-0 last:pb-0">
                   <button
                     type="button"
-                    onClick={() => onSelectPhrase(phrase.id)}
+                    onClick={() => {
+                      if (advanceTimerRef.current !== null) {
+                        window.clearTimeout(advanceTimerRef.current);
+                        advanceTimerRef.current = null;
+                      }
+                      onSelectPhrase(phrase.id);
+                    }}
                     className={`w-full text-right px-3.5 py-3 rounded-xl transition-colors cursor-pointer ${
                       selected
                         ? 'bg-[#EEF4F1] dark:bg-[#182922]'

@@ -73,7 +73,8 @@ export function DhikrCard({
 
   return (
     <article
-      className={`rounded-2xl border transition-colors duration-200 ${
+      data-dhikr-id={dhikr.id}
+      className={`scroll-mt-24 rounded-2xl border transition-colors duration-200 ${
         isCompleted
           ? 'bg-[#EEF4F1] dark:bg-[#14231D] border-[#C9DDD4] dark:border-[#244337]'
           : 'bg-white dark:bg-[#131C19] border-[#E5E8E3] dark:border-[#22302B]'

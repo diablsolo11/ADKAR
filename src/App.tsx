@@ -183,6 +183,15 @@ export default function App() {
   };
 
   const adhkarSectionRef = useRef<HTMLDivElement | null>(null);
+  const autoScrollTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (autoScrollTimerRef.current !== null) {
+        window.clearTimeout(autoScrollTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleStartRecommended = (category: CategoryId) => {
     setActiveTab('adhkar');
@@ -268,6 +277,28 @@ export default function App() {
       items: displayedAdhkar,
       index: firstIncomplete >= 0 ? firstIncomplete : 0,
     });
+  };
+
+  const handleIncrementDhikrFromList = (dhikr: DhikrItem) => {
+    const prevCount = state.dailyCounts[dhikr.id] ?? 0;
+    incrementDhikr(dhikr);
+
+    if (prevCount + 1 === dhikr.targetCount) {
+      const idx = displayedAdhkar.findIndex((i) => i.id === dhikr.id);
+      const nextItem = idx >= 0 ? displayedAdhkar[idx + 1] : undefined;
+      if (nextItem) {
+        if (autoScrollTimerRef.current !== null) {
+          window.clearTimeout(autoScrollTimerRef.current);
+        }
+        autoScrollTimerRef.current = window.setTimeout(() => {
+          autoScrollTimerRef.current = null;
+          const el = document.querySelector<HTMLElement>(
+            `[data-dhikr-id="${nextItem.id}"]`
+          );
+          el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 380);
+      }
+    }
   };
 
   return (
@@ -786,7 +817,7 @@ export default function App() {
                         fontScale={state.fontScale}
                         showVirtue={state.showVirtue}
                         numeralSystem={state.numeralSystem}
-                        onIncrement={incrementDhikr}
+                        onIncrement={handleIncrementDhikrFromList}
                         onReset={resetDhikr}
                         onToggleFavorite={toggleFavorite}
                         onOpenFocus={openFocusForItem}
