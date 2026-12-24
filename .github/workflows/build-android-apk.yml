@@ -90,25 +90,25 @@ jobs:
                   ef.write(f"APP_DOWNLOAD_URL={apk_download_url}\n")
                   ef.write(f"RAW_MANIFEST_URL={raw_manifest_url}\n")
 
-          # 1. Inject dynamic versionCode, versionName & UPDATE_MANIFEST_URL into build.gradle
+          # 1. Inject dynamic versionCode, versionName, buildFeatures.buildConfig & UPDATE_MANIFEST_URL into build.gradle
           gradle_path = "android/app/build.gradle"
           with open(gradle_path, "r", encoding="utf-8") as f:
               gradle = f.read()
           gradle = re.sub(r"\bversionCode\s+\d+", f"versionCode {v_code}", gradle, count=1)
           gradle = re.sub(r'\bversionName\s+"[^"]*"', f'versionName "{v_name}"', gradle, count=1)
-          gradle = re.sub(
-              r"(defaultConfig\s*\{)",
-              f'\\1\n        buildConfigField "String", "UPDATE_MANIFEST_URL", "\\"{raw_manifest_url}\\""',
-              gradle,
-              count=1,
-          )
-          if "buildConfig" not in gradle:
+          if not re.search(r"\bbuildConfig\s+(?:=\s*)?true\b", gradle):
               gradle = re.sub(
                   r"(android\s*\{)",
                   r"\1\n    buildFeatures {\n        buildConfig true\n    }",
                   gradle,
                   count=1,
               )
+          gradle = re.sub(
+              r"(defaultConfig\s*\{)",
+              f'\\1\n        buildConfigField "String", "UPDATE_MANIFEST_URL", "\\"{raw_manifest_url}\\""',
+              gradle,
+              count=1,
+          )
           with open(gradle_path, "w", encoding="utf-8") as f:
               f.write(gradle)
 
