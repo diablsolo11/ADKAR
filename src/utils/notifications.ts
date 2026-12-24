@@ -40,8 +40,32 @@ export const REMINDER_META: Record<
 };
 
 const CHANNEL_ID = 'mihrab_adhkar_reminders';
-const ALL_IDS = [101, 102, 103];
+const LEGACY_IDS = [101, 102, 103];
+const ROLLING_DAYS = 14;
+const SLOT_BASE_ID: Record<ReminderSlotId, number> = {
+  morning: 1000,
+  evening: 2000,
+  sleep: 3000,
+};
+const ALL_SLOTS: ReminderSlotId[] = ['morning', 'evening', 'sleep'];
+const ALL_MANAGED_IDS: number[] = [
+  ...LEGACY_IDS,
+  ...ALL_SLOTS.flatMap((slot) =>
+    Array.from({ length: ROLLING_DAYS + 1 }, (_, i) => SLOT_BASE_ID[slot] + i)
+  ),
+];
 const TEST_ID = 199;
+
+export type ReminderCompletionMap = Record<ReminderSlotId, boolean>;
+
+const DEFAULT_COMPLETION: ReminderCompletionMap = {
+  morning: false,
+  evening: false,
+  sleep: false,
+};
+
+// Serialize cancel + schedule calls so rapid taps never leave stale or empty schedules
+let syncChain: Promise<boolean> = Promise.resolve(false);
 
 interface CapacitorLocalNotifications {
   checkPermissions?: () => Promise<{ display?: string }>;
@@ -167,8 +191,37 @@ async function ensureAndroidChannel(native: CapacitorLocalNotifications): Promis
   }
 }
 
-export async function syncScheduledReminders(
-  reminders: ReminderSettings
+function buildUpcomingDatesForSlot(
+  hhmm: string,
+  completedToday: boolean
+): Array<{ offset: number; at: Date }> {
+  const { hour, minute } = parseTime(hhmm);
+  const now = new Date();
+  const minFutureMs = now.getTime() + 5000;
+  const results: Array<{ offset: number; at: Date }> = [];
+
+  for (let offset = completedToday ? 1 : 0; offset <= ROLLING_DAYS; offset++) {
+    if (results.length >= ROLLING_DAYS) break;
+    const target = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + offset,
+      hour,
+      minute,
+      0,
+      0
+    );
+    if (target.getTime() > minFutureMs) {
+      results.push({ offset, at: target });
+    }
+  }
+
+  return results;
+}
+
+async function performSyncScheduledReminders(
+  reminders: ReminderSettings,
+  completedToday: ReminderCompletionMap
 ): Promise<boolean> {
   const native = getNativePlugin();
   if (!native) return false;
@@ -181,30 +234,32 @@ export async function syncScheduledReminders(
 
     await ensureAndroidChannel(native);
     await native.cancel?.({
-      notifications: ALL_IDS.map((id) => ({ id })),
+      notifications: ALL_MANAGED_IDS.map((id) => ({ id })),
     });
 
-    const slots: ReminderSlotId[] = ['morning', 'evening', 'sleep'];
-    const toSchedule = slots
-      .filter((slot) => reminders[slot].enabled)
-      .map((slot) => {
+    const toSchedule = ALL_SLOTS.filter((slot) => reminders[slot].enabled).flatMap(
+      (slot) => {
         const meta = REMINDER_META[slot];
-        const { hour, minute } = parseTime(reminders[slot].time);
-        return {
-          id: meta.id,
+        const baseId = SLOT_BASE_ID[slot];
+        const dates = buildUpcomingDatesForSlot(
+          reminders[slot].time,
+          Boolean(completedToday[slot])
+        );
+        return dates.map(({ offset, at }) => ({
+          id: baseId + offset,
           title: meta.title,
           body: meta.body,
           channelId: CHANNEL_ID,
           smallIcon: 'ic_stat_mihrab',
           iconColor: '#0F5C4A',
           schedule: {
-            on: { hour, minute },
-            repeats: true,
+            at,
             allowWhileIdle: true,
           },
           extra: { category: slot },
-        };
-      });
+        }));
+      }
+    );
 
     if (toSchedule.length > 0) {
       await native.schedule?.({ notifications: toSchedule });
@@ -213,6 +268,17 @@ export async function syncScheduledReminders(
   } catch {
     return false;
   }
+}
+
+export function syncScheduledReminders(
+  reminders: ReminderSettings,
+  completedToday: ReminderCompletionMap = DEFAULT_COMPLETION
+): Promise<boolean> {
+  const next = syncChain
+    .catch(() => false)
+    .then(() => performSyncScheduledReminders(reminders, completedToday));
+  syncChain = next;
+  return next;
 }
 
 export async function sendTestReminderNotification(): Promise<

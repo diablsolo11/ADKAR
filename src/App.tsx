@@ -67,6 +67,7 @@ export default function App() {
     allAdhkar,
     allTasbihPhrases,
     completedTodayCount,
+    completedReminderSlots,
     incrementDhikr,
     resetDhikr,
     resetCategoryCounts,
@@ -98,6 +99,9 @@ export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [showRemindersNotice, setShowRemindersNotice] = useState(false);
+
+  const completedReminderSlotsRef = useRef(completedReminderSlots);
+  completedReminderSlotsRef.current = completedReminderSlots;
 
   const hasActiveReminders =
     state.reminders.morning.enabled ||
@@ -161,7 +165,10 @@ export default function App() {
               // Ignore storage errors
             }
             setShowRemindersNotice(true);
-            return syncScheduledReminders(state.reminders);
+            return syncScheduledReminders(
+              state.reminders,
+              completedReminderSlotsRef.current
+            );
           }
           return false;
         })
@@ -883,6 +890,7 @@ export default function App() {
       {isRemindersOpen && (
         <RemindersModal
           reminders={state.reminders}
+          completedSlots={completedReminderSlots}
           numeralSystem={state.numeralSystem}
           onClose={() => setIsRemindersOpen(false)}
           onUpdateSlot={updateReminderSlot}

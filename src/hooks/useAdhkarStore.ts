@@ -13,7 +13,11 @@ import {
 import { DEFAULT_TASBIH_PHRASES, INITIAL_ADHKAR } from '../data/adhkarData';
 import { getTodayDateKey, getYesterdayDateKey } from '../utils/date';
 import { playBeadClick, playCompletionChime, triggerHaptic } from '../utils/sound';
-import { DEFAULT_REMINDERS, syncScheduledReminders } from '../utils/notifications';
+import {
+  DEFAULT_REMINDERS,
+  ReminderCompletionMap,
+  syncScheduledReminders,
+} from '../utils/notifications';
 
 const STORAGE_KEY = 'mihrab_adhkar_state_v1';
 
@@ -237,17 +241,37 @@ export function useAdhkarStore() {
     }
   }, [resolvedTheme]);
 
+  // Reset daily counts cleanly if the app stays in memory across midnight
   useEffect(() => {
-    const anyEnabled =
-      state.reminders.morning.enabled ||
-      state.reminders.evening.enabled ||
-      state.reminders.sleep.enabled;
-    if (!anyEnabled && !remindersTouchedRef.current) {
-      return;
-    }
-    remindersTouchedRef.current = true;
-    syncScheduledReminders(state.reminders).catch(() => {});
-  }, [state.reminders]);
+    const checkDayRollover = () => {
+      const today = getTodayDateKey();
+      setState((prev) => {
+        if (prev.dateKey === today) return prev;
+        const yesterday = getYesterdayDateKey();
+        const keepStreak =
+          prev.lastActiveDateKey === today || prev.lastActiveDateKey === yesterday;
+        return {
+          ...prev,
+          dateKey: today,
+          dailyCounts: {},
+          streakDays: keepStreak ? prev.streakDays : 0,
+        };
+      });
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkDayRollover();
+      }
+    };
+
+    window.addEventListener('focus', checkDayRollover);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', checkDayRollover);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
 
   const allAdhkar = useMemo<DhikrItem[]>(
     () => [...state.customAdhkar, ...INITIAL_ADHKAR],
@@ -258,6 +282,44 @@ export function useAdhkarStore() {
     () => [...DEFAULT_TASBIH_PHRASES, ...state.customTasbihPhrases],
     [state.customTasbihPhrases]
   );
+
+  const completedReminderSlots = useMemo<ReminderCompletionMap>(() => {
+    const slots: ReminderSlotId[] = ['morning', 'evening', 'sleep'];
+    const completed: ReminderCompletionMap = {
+      morning: false,
+      evening: false,
+      sleep: false,
+    };
+    for (const slot of slots) {
+      const items = allAdhkar.filter((item) => item.category === slot);
+      completed[slot] =
+        items.length > 0 &&
+        items.every((item) => (state.dailyCounts[item.id] ?? 0) >= item.targetCount);
+    }
+    return completed;
+  }, [allAdhkar, state.dailyCounts]);
+
+  useEffect(() => {
+    const anyEnabled =
+      state.reminders.morning.enabled ||
+      state.reminders.evening.enabled ||
+      state.reminders.sleep.enabled;
+    if (!anyEnabled && !remindersTouchedRef.current) {
+      return;
+    }
+    remindersTouchedRef.current = true;
+    syncScheduledReminders(state.reminders, {
+      morning: completedReminderSlots.morning,
+      evening: completedReminderSlots.evening,
+      sleep: completedReminderSlots.sleep,
+    }).catch(() => {});
+  }, [
+    state.dateKey,
+    state.reminders,
+    completedReminderSlots.morning,
+    completedReminderSlots.evening,
+    completedReminderSlots.sleep,
+  ]);
 
   const markActivityToday = (prev: PersistedState): Partial<PersistedState> => {
     const today = getTodayDateKey();
@@ -561,6 +623,7 @@ export function useAdhkarStore() {
     allAdhkar,
     allTasbihPhrases,
     completedTodayCount,
+    completedReminderSlots,
     incrementDhikr,
     resetDhikr,
     resetCategoryCounts,

@@ -8,6 +8,7 @@ import {
 } from '../types/adhkar';
 import {
   REMINDER_META,
+  ReminderCompletionMap,
   ensureNotificationPermission,
   isNativeNotificationPlatform,
 } from '../utils/notifications';
@@ -15,6 +16,7 @@ import { formatTextDigits } from '../utils/date';
 
 interface RemindersModalProps {
   reminders: ReminderSettings;
+  completedSlots: ReminderCompletionMap;
   numeralSystem: NumeralSystem;
   onClose: () => void;
   onUpdateSlot: (slot: ReminderSlotId, patch: Partial<ReminderSlot>) => void;
@@ -29,6 +31,7 @@ const SLOTS: { id: ReminderSlotId; icon: typeof Sunrise }[] = [
 
 export function RemindersModal({
   reminders,
+  completedSlots,
   numeralSystem,
   onClose,
   onUpdateSlot,
@@ -143,9 +146,17 @@ export function RemindersModal({
 
         {/* Body */}
         <div className="p-5 sm:p-6 space-y-3.5 overflow-y-auto">
+          <div className="rounded-xl px-3.5 py-2.5 bg-[#EEF4F1] dark:bg-[#152821] text-xs text-[#0F5C4A] dark:text-[#4BC5A6] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>
+              إذا أتممت وردك قبل وقت التذكير، يُلغى إشعار اليوم تلقائياً ويعود غداً.
+            </span>
+          </div>
+
           {SLOTS.map(({ id, icon: Icon }) => {
             const slot = reminders[id];
             const meta = REMINDER_META[id];
+            const doneToday = Boolean(completedSlots[id]);
             return (
               <div
                 key={id}
@@ -173,6 +184,11 @@ export function RemindersModal({
                       <p className="text-xs text-[#5B6B64] dark:text-[#8EA199] mt-0.5 leading-snug">
                         {formatTextDigits(meta.hint, numeralSystem)}
                       </p>
+                      {slot.enabled && doneToday && (
+                        <p className="mt-1 text-xs font-medium text-[#0F5C4A] dark:text-[#4BC5A6]">
+                          أُتمّ اليوم · لن يصلك إشعار اليوم
+                        </p>
+                      )}
                     </div>
                   </div>
 
