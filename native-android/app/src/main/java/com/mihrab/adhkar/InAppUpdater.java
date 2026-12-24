@@ -39,8 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class InAppUpdater {
 
-    private static final String VERSION_JSON_URL =
-        "https://raw.githubusercontent.com/diablsolo11/ADKAR/main/version.json";
+    private static final String VERSION_JSON_URL = BuildConfig.UPDATE_MANIFEST_URL;
     private static final String APK_MIME_TYPE =
         "application/vnd.android.package-archive";
     private static final String UPDATE_FILE_NAME = "mihrab_update.apk";
@@ -76,6 +75,7 @@ public class InAppUpdater {
     public void checkForUpdatesInBackground() {
         if (hasCheckedThisSession) return;
         hasCheckedThisSession = true;
+        if (VERSION_JSON_URL == null || VERSION_JSON_URL.trim().isEmpty()) return;
 
         cleanupOldCacheFiles();
 

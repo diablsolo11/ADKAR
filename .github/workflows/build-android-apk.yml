@@ -4,9 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    tags: ['v*']
+
+permissions:
+  contents: write
 
 jobs:
   build-release:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -14,6 +19,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -48,17 +55,53 @@ jobs:
           python3 - <<'PY'
           import json, os, re, shutil
 
-          # 1. Sync versionCode & versionName from version.json + ensure BuildConfig is enabled
-          with open("version.json", "r", encoding="utf-8") as f:
-              ver = json.load(f)
-          v_code = int(ver.get("latest_version_code", 1))
-          v_name = str(ver.get("latest_version_name", "1.0.0")).replace('"', "")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          ref_type = os.environ.get("GITHUB_REF_TYPE", "branch")
+          ref_name = os.environ.get("GITHUB_REF_NAME", "main")
 
+          ver = {}
+          if os.path.exists("version.json"):
+              with open("version.json", "r", encoding="utf-8") as f:
+                  ver = json.load(f)
+
+          prev_code = int(ver.get("latest_version_code", 0))
+          v_code = prev_code + 1
+
+          if ref_type == "tag" and ref_name:
+              release_tag = ref_name
+              v_name = ref_name.lstrip("vV") or f"1.0.{v_code}"
+          else:
+              v_name = f"1.0.{v_code}"
+              release_tag = f"v{v_name}"
+
+          v_name = v_name.replace('"', "")
+          raw_manifest_url = f"https://raw.githubusercontent.com/{repo}/main/version.json"
+          apk_download_url = (
+              f"https://github.com/{repo}/releases/download/"
+              f"{release_tag}/mihrab-adhkar-release.apk"
+          )
+
+          env_path = os.environ.get("GITHUB_ENV")
+          if env_path:
+              with open(env_path, "a", encoding="utf-8") as ef:
+                  ef.write(f"APP_VERSION_CODE={v_code}\n")
+                  ef.write(f"APP_VERSION_NAME={v_name}\n")
+                  ef.write(f"APP_RELEASE_TAG={release_tag}\n")
+                  ef.write(f"APP_DOWNLOAD_URL={apk_download_url}\n")
+                  ef.write(f"RAW_MANIFEST_URL={raw_manifest_url}\n")
+
+          # 1. Inject dynamic versionCode, versionName & UPDATE_MANIFEST_URL into build.gradle
           gradle_path = "android/app/build.gradle"
           with open(gradle_path, "r", encoding="utf-8") as f:
               gradle = f.read()
           gradle = re.sub(r"\bversionCode\s+\d+", f"versionCode {v_code}", gradle, count=1)
           gradle = re.sub(r'\bversionName\s+"[^"]*"', f'versionName "{v_name}"', gradle, count=1)
+          gradle = re.sub(
+              r"(defaultConfig\s*\{)",
+              f'\\1\n        buildConfigField "String", "UPDATE_MANIFEST_URL", "\\"{raw_manifest_url}\\""',
+              gradle,
+              count=1,
+          )
           if "buildConfig" not in gradle:
               gradle = re.sub(
                   r"(android\s*\{)",
@@ -469,14 +512,58 @@ jobs:
           name: mihrab-adhkar-signed-release-aab
           path: release-out/mihrab-adhkar-release.aab
 
-      - name: Publish Signed APK to GitHub Latest Release (for In-App Self-Update)
+      - name: Create GitHub Release & Upload Signed APK
         uses: softprops/action-gh-release@v2
-        continue-on-error: true
         with:
-          tag_name: latest
-          name: Mihrab Adhkar Latest Release
+          tag_name: ${{ env.APP_RELEASE_TAG }}
+          name: Release ${{ env.APP_RELEASE_TAG }}
+          generate_release_notes: true
           make_latest: true
           files: release-out/mihrab-adhkar-release.apk
+
+      - name: Auto-update version.json and push to main
+        run: |
+          set -euo pipefail
+          COMMIT_MSG="$(git log -1 --pretty=%s 2>/dev/null || echo 'تحسينات عامة في التطبيق')"
+          git checkout -- package.json 2>/dev/null || true
+          rm -f package-lock.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main
+          git checkout -B main origin/main
+
+          export RELEASE_COMMIT_MSG="$COMMIT_MSG"
+          python3 - <<'PY'
+          import json, os
+
+          existing_notes = "تحديث جديد يتضمن تحسينات في الأداء والاستقرار."
+          commit_msg = os.environ.get("RELEASE_COMMIT_MSG", "").strip()
+          if commit_msg and "[skip ci]" not in commit_msg:
+              changelog = f"• {commit_msg}"
+          elif os.path.exists("version.json"):
+              with open("version.json", "r", encoding="utf-8") as f:
+                  changelog = json.load(f).get("changelog", existing_notes)
+          else:
+              changelog = existing_notes
+
+          payload = {
+              "latest_version_code": int(os.environ["APP_VERSION_CODE"]),
+              "latest_version_name": os.environ["APP_VERSION_NAME"],
+              "changelog": changelog,
+              "download_url": os.environ["APP_DOWNLOAD_URL"],
+          }
+          with open("version.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          PY
+
+          git add version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update version.json (${APP_RELEASE_TAG}) [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - name: Upload Private Keystore Backup (Save Once for Updates)
         if: steps.prepare_ks.outputs.auto_generated == 'true'
